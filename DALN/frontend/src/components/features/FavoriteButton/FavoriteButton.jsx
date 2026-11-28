@@ -1,3 +1,4 @@
+import { toast } from 'react-toastify';
 import React, { useState, useEffect, useContext } from 'react';
 import './FavoriteButton.css';
 import { StoreContext } from '../../../context/StoreContext';
@@ -32,7 +33,7 @@ const FavoriteButton = ({ foodId }) => {
         e.stopPropagation();
 
         if (!token) {
-            alert("Please login to add favorites");
+            toast.warning("Vui lòng đăng nhập để yêu thích món ăn!");
             return;
         }
 
@@ -40,7 +41,7 @@ const FavoriteButton = ({ foodId }) => {
 
         try {
             const endpoint = isFavorite ? "/api/favorite/remove" : "/api/favorite/add";
-            const response = await axios.post(`${url}${endpoint}`, 
+            const response = await axios.post(`${url}${endpoint}`,
                 { foodId },
                 { headers: { token } }
             );
@@ -59,7 +60,7 @@ const FavoriteButton = ({ foodId }) => {
     };
 
     return (
-        <button 
+        <button
             className={`favorite-button ${isFavorite ? 'favorited' : ''}`}
             onClick={toggleFavorite}
             disabled={isLoading}

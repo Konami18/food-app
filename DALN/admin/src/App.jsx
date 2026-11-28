@@ -1,3 +1,5 @@
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import React from 'react'
 import Navbar from './components/layout/Navbar/Navbar'
 import Sidebar from './components/layout/Sidebar/Sidebar'
@@ -16,24 +18,24 @@ import "react-toastify/dist/ReactToastify.css";
 
 
 const App = () => {
-  
+
   const url = "http://localhost:4000"
 
   return (
     <div>
-      <Navbar/>
+      <Navbar />
       <hr />
       <div className="app-content">
-        <Sidebar/>
+        <Sidebar />
         <Routes>
-          <Route path="/" element={<Dashboard url={url}/>} />
-          <Route path="/add" element={<Add url={url}/>} />
-          <Route path="/list" element={<List url={url}/>} />
-          <Route path="/orders" element={<Orders url={url}/>} />
-          <Route path="/promo" element={<Promo url={url}/>} />
-          <Route path="/flashsale" element={<FlashSale url={url}/>} />
-          <Route path="/reviews" element={<Reviews url={url}/>} />
-          <Route path="/analytics" element={<Analytics url={url}/>} />
+          <Route path="/" element={<Dashboard url={url} />} />
+          <Route path="/add" element={<Add url={url} />} />
+          <Route path="/list" element={<List url={url} />} />
+          <Route path="/orders" element={<Orders url={url} />} />
+          <Route path="/promo" element={<Promo url={url} />} />
+          <Route path="/flashsale" element={<FlashSale url={url} />} />
+          <Route path="/reviews" element={<Reviews url={url} />} />
+          <Route path="/analytics" element={<Analytics url={url} />} />
         </Routes>
       </div>
       <ToastContainer position="top-right" autoClose={3000} theme="colored" />

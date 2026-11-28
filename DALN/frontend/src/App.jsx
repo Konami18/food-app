@@ -1,5 +1,8 @@
+
 import React, { useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 import Navbar from './components/layout/Navbar/Navbar';
 import Footer from './components/layout/Footer/Footer';
@@ -29,6 +32,15 @@ const App = () => {
 
   return (
     <>
+      {/* Thông báo khách hàng */}
+      {!isAdminPage && (
+        <ToastContainer
+          position="top-right"
+          autoClose={3000}
+          theme="light"
+        />
+      )}
+
       {/* Popup đăng nhập khách hàng */}
       {!isAdminPage && showLogin && (
         <LoginPopup setShowLogin={setShowLogin} />
