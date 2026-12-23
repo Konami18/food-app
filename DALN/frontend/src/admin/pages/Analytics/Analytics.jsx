@@ -106,7 +106,7 @@ const Analytics = ({ url }) => {
 
     return (
         <div className='analytics-page'>
-            <h2>📊 Thống kê và Báo cáo</h2>
+            <h2> Thống kê và Báo cáo</h2>
 
             {/* Thống kê tổng quan */}
             <div className='stats-grid'>
@@ -269,7 +269,7 @@ const Analytics = ({ url }) => {
                 </div>
 
                 <div className='table-card'>
-                    <h3>💎 Top khách hàng</h3>
+                    <h3>Top khách hàng</h3>
 
                     <table className='data-table'>
                         <thead>
@@ -295,28 +295,28 @@ const Analytics = ({ url }) => {
 
             {/* Khu vực xuất dữ liệu */}
             <div className='export-section'>
-                <h3>📥 Xuất dữ liệu</h3>
+                <h3> Xuất dữ liệu</h3>
 
                 <div className='export-buttons'>
                     <button
                         className='export-btn'
                         onClick={() => handleExport('orders')}
                     >
-                        📦 Xuất đơn hàng (CSV)
+                         Xuất đơn hàng (CSV)
                     </button>
 
                     <button
                         className='export-btn secondary'
                         onClick={() => handleExport('customers')}
                     >
-                        👥 Xuất khách hàng (CSV)
+                         Xuất khách hàng (CSV)
                     </button>
 
                     <button
                         className='export-btn'
                         onClick={() => handleExport('products')}
                     >
-                        🍽️ Xuất sản phẩm (CSV)
+                         Xuất sản phẩm (CSV)
                     </button>
                 </div>
             </div>

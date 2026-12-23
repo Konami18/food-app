@@ -1,113 +1,123 @@
-.food-item {
-    width: 100%;
-    height: 100%;
-    margin: auto;
-    border-radius: 15px;
-    box-shadow: 0px 0px 10px #00000015;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-    animation: fadeIn 1s;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-/* Hiệu ứng nảy lên cho toàn bộ khung món ăn */
-.food-item:hover {
-    transform: translateY(-8px) scale(1.03);
-    box-shadow: 0px 8px 25px #00000025;
-}
-
-.food-item-image {
-    width: 100%;
-    height: 220px;
-    object-fit: cover;
-    display: block;
-}
-
-.food-item-info {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-}
-
-.food-item-name-rating {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-    min-height: 30px;
-}
-
-.food-item-name-rating p {
-    font-size: 20px;
-    font-weight: 500;
-    margin: 0;
-}
-
-.food-item-name-rating img {
-    width: 70px;
-    flex-shrink: 0;
-}
-
-.food-item-desc {
-    color: #676767;
-    font-size: 12px;
-    min-height: 60px;
-}
-
-.food-item-price {
-    color: tomato;
-    font-size: 22px;
-    font-weight: 500;
-    margin: auto 0 10px;
-    padding-top: 10px;
-}
-
-.food-item-img-container {
-    position: relative;
-}
-
-.food-item-img-container .add {
-    width: 35px;
-    position: absolute;
-    bottom: 15px;
-    right: 15px;
-    cursor: pointer;
-    border-radius: 50%;
-}
-
-.food-item-counter {
-    position: absolute;
-    bottom: 15px;
-    right: 15px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px;
-    border-radius: 50px;
-    background-color: white;
-}
-
-.food-item-counter img {
-    width: 30px;
-}
-
 .food-display {
     margin-top: 30px;
+    width: 100%;
 }
 
-.food-display h2 {
+.food-display-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 25px;
+}
+
+.food-display-header h2 {
     font-size: max(2vw, 24px);
     font-weight: 600;
+    margin: 0;
+    color: #222;
 }
+
+.food-count {
+    color: #777;
+    font-size: 15px;
+    white-space: nowrap;
+}
+
 
 .food-display-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-top: 30px;
     gap: 30px;
-    row-gap: 50px;
+    row-gap: 40px;
     align-items: stretch;
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+    .food-display-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+    }
+}
+
+/* Điện thoại */
+@media (max-width: 768px) {
+    .food-display-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+        row-gap: 25px;
+    }
+}
+
+/* Điện thoại màn hình nhỏ */
+@media (max-width: 480px) {
+    .food-display-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+
+
+.food-empty {
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+    padding: 55px 20px;
+    margin-top: 20px;
+    background: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 12px;
+}
+
+.food-empty-icon {
+    font-size: 45px;
+    margin-bottom: 12px;
+}
+
+.food-empty h3 {
+    color: #333;
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+.food-empty p {
+    color: #666;
+    font-size: 15px;
+    margin-bottom: 8px;
+}
+
+.food-empty span {
+    color: #999;
+    font-size: 13px;
+}
+
+@media (max-width: 768px) {
+
+    .food-display {
+        margin-top: 20px;
+    }
+
+    .food-display-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .food-display-header h2 {
+        font-size: 22px;
+    }
+
+    .food-display-list {
+        grid-template-columns: repeat(auto-fill,
+                minmax(160px, 1fr));
+        gap: 15px;
+        row-gap: 25px;
+    }
+
+    .food-empty {
+        padding: 35px 15px;
+    }
 }

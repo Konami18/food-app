@@ -1,130 +1,204 @@
 
-import React from 'react';
-import './Orders.css';
-import { useState } from 'react';
+import React, { useState, useEffect, useCallback } from "react";
+import "./Orders.css";
 import { toast } from "react-toastify";
-import { useEffect } from 'react';
 import axios from "axios";
 import { assets } from "../../assets/assets";
 
 const Orders = ({ url }) => {
-
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [updatingOrder, setUpdatingOrder] = useState(null);
 
-  const fetchAllOrders = async () => {
+  const fetchAllOrders = useCallback(async () => {
     try {
       const token = localStorage.getItem("adminToken");
 
       const response = await axios.get(
-        url + "/api/order/list",
+        `${url}/api/order/list`,
         {
-          headers: {
-            token: token
-          }
+          headers: { token }
         }
       );
 
       if (response.data.success) {
         setOrders(response.data.data);
       } else {
-        toast.error(response.data.message || "Không thể tải danh sách đơn hàng");
+        toast.error("Không thể tải danh sách đơn hàng");
       }
     } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Lỗi khi tải danh sách đơn hàng"
-      );
+      console.error(error);
+      toast.error("Lỗi tải danh sách đơn hàng");
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [url]);
 
   const statusHandler = async (event, orderId) => {
+    const newStatus = event.target.value;
+
     try {
+      setUpdatingOrder(orderId);
+
       const token = localStorage.getItem("adminToken");
 
       const response = await axios.post(
-        url + "/api/order/status",
+        `${url}/api/order/status`,
         {
           orderId,
-          status: event.target.value
+          status: newStatus
         },
         {
-          headers: {
-            token: token
-          }
+          headers: { token }
         }
       );
 
       if (response.data.success) {
-        toast.success("Cập nhật trạng thái đơn hàng thành công");
+        toast.success(
+          newStatus === "Delivered"
+            ? `Đã giao hàng! Khách nhận ${response.data.pointsEarned || 0} điểm`
+            : "Cập nhật trạng thái thành công"
+        );
+
         await fetchAllOrders();
       } else {
-        toast.error(response.data.message || "Không thể cập nhật trạng thái đơn hàng");
+        toast.error(
+          response.data.message || "Cập nhật thất bại"
+        );
+
+        await fetchAllOrders();
       }
     } catch (error) {
+      console.error(error);
+
       toast.error(
-        error.response?.data?.message || "Lỗi khi cập nhật trạng thái đơn hàng"
+        error.response?.data?.message ||
+        "Lỗi cập nhật trạng thái"
       );
+
+      await fetchAllOrders();
+    } finally {
+      setUpdatingOrder(null);
     }
   };
 
   useEffect(() => {
     fetchAllOrders();
-  }, []);
+
+    
+    const interval = setInterval(fetchAllOrders, 30000);
+
+    return () => clearInterval(interval);
+  }, [fetchAllOrders]);
+
+  const formatMoney = (amount) => {
+    return ((Number(amount) || 0) * 1000)
+      .toLocaleString("vi-VN") + " ₫";
+  };
+
+  if (loading) {
+    return <div className="order add">Đang tải đơn hàng...</div>;
+  }
 
   return (
-    <div className='order add'>
+    <div className="order add">
       <h3>Quản lý đơn hàng</h3>
 
       <div className="order-list">
-        {orders.map((order, index) => (
-          <div key={index} className='order-item'>
-            <img src={assets.parcel_icon} alt="Đơn hàng" />
+        {orders.length === 0 ? (
+          <p>Chưa có đơn hàng nào.</p>
+        ) : (
+          orders.map((order) => (
+            <div
+              key={order._id}
+              className="order-item"
+            >
+              <img
+                src={assets.parcel_icon}
+                alt="Đơn hàng"
+              />
 
-            <div>
-              <p className='order-item-food'>
-                {order.items.map((item, index) => {
-                  if (index === order.items.length - 1) {
-                    return item.name + " x " + item.quantity;
-                  } else {
-                    return item.name + " x " + item.quantity + ", ";
-                  }
-                })}
-              </p>
+              <div>
+                <p className="order-item-food">
+                  {order.items.map((item, index) => (
+                    <span key={index}>
+                      {item.name} x {item.quantity}
+                      {index < order.items.length - 1
+                        ? ", "
+                        : ""}
+                    </span>
+                  ))}
+                </p>
 
-              <p className="order-item-name">
-                {order.address.firstName + " " + order.address.lastName}
-              </p>
+                <p className="order-item-name">
+                  {order.address.firstName}{" "}
+                  {order.address.lastName}
+                </p>
 
-              <div className="order-item-address">
-                <p>{order.address.street + ","}</p>
+                <div className="order-item-address">
+                  <p>{order.address.street}</p>
+                  <p>
+                    {order.address.city},{" "}
+                    {order.address.state},{" "}
+                    {order.address.country}
+                  </p>
+                </div>
+
+                <p className="order-item-phone">
+                  {order.address.phone}
+                </p>
+
                 <p>
-                  {order.address.city + ", " +
-                    order.address.state + ", " +
-                    order.address.country + ", " +
-                    order.address.zipcode}
+                  Thanh toán:{" "}
+                  {order.payment
+                    ? "Đã thanh toán"
+                    : "Chưa thanh toán"}
+                </p>
+
+                <p>
+                  Điểm thưởng:{" "}
+                  {order.pointsAwarded
+                    ? "Đã cộng"
+                    : "Chưa cộng"}
                 </p>
               </div>
 
-              <p className='order-item-phone'>
-                {order.address.phone}
-              </p>
+              <p>Số món: {order.items.length}</p>
+
+              <p>{formatMoney(order.amount)}</p>
+
+              <select
+                value={order.status}
+                disabled={
+                  updatingOrder === order._id ||
+                  order.status === "Delivered"
+                }
+                onChange={(event) =>
+                  statusHandler(event, order._id)
+                }
+              >
+                <option value="Order Placed">
+                  Đã đặt hàng
+                </option>
+
+                <option value="Food Processing">
+                  Đang chuẩn bị món
+                </option>
+
+                <option value="Out for delivery">
+                  Đang giao hàng
+                </option>
+
+                <option
+                  value="Delivered"
+                  disabled={!order.payment}
+                >
+                  Đã giao hàng thành công
+                </option>
+              </select>
             </div>
-
-            <p>Số món: {order.items.length}</p>
-
-            <p>
-              {(order.amount * 1000).toLocaleString('vi-VN')} ₫
-            </p>
-
-            <select
-              onChange={(event) => statusHandler(event, order._id)}
-              value={order.status}
-            >
-              <option value="Food Processing">Đang xử lý</option>
-              <option value="Out For Delivery">Đang giao hàng</option>
-              <option value="Delivered">Đã giao hàng</option>
-            </select>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

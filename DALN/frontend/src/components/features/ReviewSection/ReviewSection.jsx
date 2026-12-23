@@ -1,257 +1,508 @@
+import React, {
+    useState,
+    useEffect,
+    useContext,
+    useCallback
+} from "react";
 
-import React, { useState, useEffect, useContext } from 'react';
-import './ReviewSection.css';
-import { StoreContext } from '../../../context/StoreContext';
-import axios from 'axios';
+import "./ReviewSection.css";
 
-const ReviewSection = ({ foodId, setShowLogin }) => {
-    const { url, token } = useContext(StoreContext);
+import { StoreContext } from "../../../context/StoreContext";
+
+import axios from "axios";
+
+const ReviewSection = ({
+    foodId,
+    setShowLogin
+}) => {
+
+    const {
+        url,
+        token
+    } = useContext(StoreContext);
+
     const [reviews, setReviews] = useState([]);
-    const [averageRating, setAverageRating] = useState(0);
-    const [totalReviews, setTotalReviews] = useState(0);
-    const [rating, setRating] = useState(0);
-    const [comment, setComment] = useState('');
-    const [images, setImages] = useState([]);
-    const [hoveredRating, setHoveredRating] = useState(0);
-    const [sortBy, setSortBy] = useState('newest');
-    const [filterRating, setFilterRating] = useState('all');
 
-    const fetchReviews = async () => {
+    const [averageRating, setAverageRating] = useState(0);
+
+    const [totalReviews, setTotalReviews] = useState(0);
+
+    const [sortBy, setSortBy] = useState("newest");
+
+    const [filterRating, setFilterRating] = useState("all");
+
+    const [loadingReviews, setLoadingReviews] =
+        useState(true);
+
+    const [error, setError] = useState("");
+
+
+
+    const fetchReviews = useCallback(async () => {
+
+        if (!foodId) return;
+
         try {
+
+            setLoadingReviews(true);
+
+            setError("");
+
             const response = await axios.get(
-                `${url}/api/review/food/${foodId}/filtered?sortBy=${sortBy}&rating=${filterRating}`
+
+                `${url}/api/review/food/${foodId}/filtered`,
+
+                {
+                    params: {
+                        sortBy,
+                        rating: filterRating
+                    }
+                }
             );
+
             if (response.data.success) {
-                setReviews(response.data.data);
-                setAverageRating(response.data.averageRating);
-                setTotalReviews(response.data.totalReviews);
+
+                setReviews(
+                    response.data.data || []
+                );
+
+                setAverageRating(
+                    Number(response.data.averageRating) || 0
+                );
+
+                setTotalReviews(
+                    Number(response.data.totalReviews) || 0
+                );
+
+            } else {
+
+                setError("Không thể tải đánh giá.");
             }
+
         } catch (error) {
-            console.log("Lỗi khi tải đánh giá:", error);
+
+            console.error(error);
+
+            setError("Không thể tải đánh giá.");
+
+        } finally {
+
+            setLoadingReviews(false);
         }
-    };
+
+    }, [url, foodId, sortBy, filterRating]);
 
     useEffect(() => {
-        if (foodId) {
-            fetchReviews();
-        }
-    }, [foodId, sortBy, filterRating]);
 
-    const handleSubmitReview = async (e) => {
-        e.preventDefault();
+        fetchReviews();
 
-        if (!token) {
-            setShowLogin(true);
-            return;
-        }
+    }, [fetchReviews]);
 
-        if (rating === 0) {
-            alert("Vui lòng chọn số sao đánh giá!");
-            return;
-        }
-
-        try {
-            const formData = new FormData();
-            formData.append('foodId', foodId);
-            formData.append('rating', rating);
-            formData.append('comment', comment);
-
-            if (images.length > 0) {
-                for (let i = 0; i < images.length; i++) {
-                    formData.append('images', images[i]);
-                }
-            }
-
-            const response = await axios.post(`${url}/api/review/add`, formData, {
-                headers: { token }
-            });
-
-            if (response.data.success) {
-                alert("Đánh giá của bạn đã được gửi thành công!");
-                setRating(0);
-                setComment('');
-                setImages([]);
-                document.getElementById('review-images').value = '';
-                fetchReviews();
-            } else {
-                alert(response.data.message);
-            }
-        } catch (error) {
-            console.log("Lỗi khi gửi đánh giá:", error);
-            alert("Không thể gửi đánh giá. Vui lòng thử lại!");
-        }
-    };
+    
 
     const renderStars = (count) => {
-        return '★'.repeat(count) + '☆'.repeat(5 - count);
+
+        const safeCount = Math.max(
+
+            0,
+
+            Math.min(
+                5,
+                Math.round(Number(count) || 0)
+            )
+        );
+
+        return (
+
+            "★".repeat(safeCount) +
+
+            "☆".repeat(5 - safeCount)
+        );
     };
 
     const formatDate = (dateString) => {
-        const date = new Date(dateString);
-        return date.toLocaleDateString('vi-VN', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric'
-        });
+
+        if (!dateString) return "";
+
+        return new Date(dateString)
+            .toLocaleDateString("vi-VN");
     };
 
+   
+
     const handleMarkHelpful = async (reviewId) => {
+
         if (!token) {
-            setShowLogin(true);
+
+            if (setShowLogin) {
+
+                setShowLogin(true);
+            }
+
             return;
         }
 
         try {
+
             const response = await axios.post(
+
                 `${url}/api/review/helpful/${reviewId}`,
+
                 {},
-                { headers: { token } }
+
+                {
+                    headers: { token }
+                }
             );
 
             if (response.data.success) {
-                fetchReviews();
+
+                setReviews(prev =>
+
+                    prev.map(review =>
+
+                        review._id === reviewId
+
+                            ? {
+                                ...review,
+
+                                helpfulVotes:
+                                    response.data.helpfulVotes
+                            }
+
+                            : review
+                    )
+                );
             }
+
         } catch (error) {
-            console.log("Lỗi khi đánh dấu đánh giá hữu ích:", error);
+
+            alert(
+
+                error.response?.data?.message ||
+
+                "Không thể thực hiện thao tác."
+            );
         }
     };
 
     return (
-        <div className='review-section'>
+
+        <div className="review-section">
+
             <h3>Đánh giá và nhận xét</h3>
 
+            {/* ĐIỂM TRUNG BÌNH */}
+
             {totalReviews > 0 && (
-                <div className='rating-summary'>
-                    <div className='avg-rating'>{averageRating}</div>
-                    <div>
-                        <div className='stars'>
-                            {renderStars(Math.round(averageRating))}
-                        </div>
-                        <div className='total-reviews'>
-                            {totalReviews} lượt đánh giá
-                        </div>
+
+                <div className="rating-summary">
+
+                    <div className="avg-rating">
+
+                        {averageRating.toFixed(1)}
+
                     </div>
+
+                    <div>
+
+                        <div className="stars">
+
+                            {renderStars(averageRating)}
+
+                        </div>
+
+                        <div className="total-reviews">
+
+                            {totalReviews} lượt đánh giá
+
+                        </div>
+
+                    </div>
+
                 </div>
+
             )}
 
-            <div className='review-filters'>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                    <option value="newest">Mới nhất</option>
-                    <option value="helpful">Hữu ích nhất</option>
-                    <option value="rating-high">Đánh giá cao nhất</option>
-                    <option value="rating-low">Đánh giá thấp nhất</option>
+            {/* BỘ LỌC */}
+
+            <div className="review-filters">
+
+                <select
+
+                    value={sortBy}
+
+                    onChange={(e) =>
+                        setSortBy(e.target.value)
+                    }
+
+                >
+
+                    <option value="newest">
+                        Mới nhất
+                    </option>
+
+                    <option value="helpful">
+                        Hữu ích nhất
+                    </option>
+
+                    <option value="rating-high">
+                        Đánh giá cao nhất
+                    </option>
+
+                    <option value="rating-low">
+                        Đánh giá thấp nhất
+                    </option>
+
                 </select>
 
-                <select value={filterRating} onChange={(e) => setFilterRating(e.target.value)}>
-                    <option value="all">Tất cả đánh giá</option>
+                <select
+
+                    value={filterRating}
+
+                    onChange={(e) =>
+                        setFilterRating(e.target.value)
+                    }
+
+                >
+
+                    <option value="all">
+                        Tất cả đánh giá
+                    </option>
+
                     <option value="5">5 sao</option>
                     <option value="4">4 sao</option>
                     <option value="3">3 sao</option>
                     <option value="2">2 sao</option>
                     <option value="1">1 sao</option>
+
                 </select>
+
             </div>
 
-            {token ? (
-                <div className='add-review-form'>
-                    <h4>Viết đánh giá</h4>
-                    <form onSubmit={handleSubmitReview}>
-                        <div className='rating-input'>
-                            {[1, 2, 3, 4, 5].map((star) => (
-                                <span
-                                    key={star}
-                                    className={`star ${star <= (hoveredRating || rating) ? 'active' : ''}`}
-                                    onClick={() => setRating(star)}
-                                    onMouseEnter={() => setHoveredRating(star)}
-                                    onMouseLeave={() => setHoveredRating(0)}
-                                >
-                                    ★
-                                </span>
-                            ))}
-                        </div>
+            {/* THÔNG BÁO QUYỀN ĐÁNH GIÁ */}
 
-                        <textarea
-                            placeholder='Hãy chia sẻ trải nghiệm của bạn về món ăn này...'
-                            value={comment}
-                            onChange={(e) => setComment(e.target.value)}
-                            required
-                        />
+            <p style={{
 
-                        <input
-                            type="file"
-                            id="review-images"
-                            accept="image/*"
-                            multiple
-                            onChange={(e) => setImages([...e.target.files])}
-                        />
+                padding: "15px",
 
-                        <button type='submit'>Gửi đánh giá</button>
-                    </form>
-                </div>
-            ) : (
-                <div className='login-prompt'>
-                    <p>Vui lòng đăng nhập để viết đánh giá</p>
-                    <button onClick={() => setShowLogin(true)}>Đăng nhập</button>
-                </div>
-            )}
+                backgroundColor: "#fff4ef",
 
-            <div className='review-list'>
-                {reviews.length > 0 ? (
-                    reviews.map((review, index) => (
-                        <div key={index} className='review-item'>
-                            <div className='review-header'>
-                                <div className='review-user-info'>
-                                    <span className='review-user-name'>{review.userName}</span>
-                                    <span className='review-date'>
-                                        {formatDate(review.createdAt)}
-                                    </span>
-                                </div>
+                borderRadius: "8px",
 
-                                <div className='review-rating'>
-                                    {renderStars(review.rating)}
-                                </div>
-                            </div>
+                color: "#a43a20",
 
-                            <p className='review-comment'>{review.comment}</p>
+                marginBottom: "20px",
 
-                            {review.images && review.images.length > 0 && (
-                                <div className='review-images'>
-                                    {review.images.map((img, idx) => (
-                                        <img
-                                            key={idx}
-                                            src={`${url}/images/${img}`}
-                                            alt="Hình ảnh đánh giá"
-                                        />
-                                    ))}
-                                </div>
-                            )}
+                fontSize: "14px"
 
-                            <div className='review-actions'>
-                                <button
-                                    className='helpful-btn'
-                                    onClick={() => handleMarkHelpful(review._id)}
-                                >
-                                    👍 Hữu ích ({review.helpfulVotes || 0})
-                                </button>
-                            </div>
+            }}>
 
-                            {review.adminReply && (
-                                <div className='admin-reply'>
-                                    <strong>Phản hồi từ nhà hàng:</strong>
-                                    <p>{review.adminReply.message}</p>
-                                    <small>
-                                        {formatDate(review.adminReply.repliedAt)}
-                                    </small>
-                                </div>
-                            )}
-                        </div>
-                    ))
-                ) : (
-                    <div className='no-reviews'>
-                        <p>Chưa có đánh giá nào. Hãy là người đầu tiên đánh giá món ăn này!</p>
+                Bạn có thể đánh giá món ăn trong mục
+                đơn hàng của tôi sau khi giao hàng thành công.
+
+            </p>
+
+            {/* DANH SÁCH ĐÁNH GIÁ */}
+
+            <div className="review-list">
+
+                {loadingReviews ? (
+
+                    <div className="loading-reviews">
+
+                        Đang tải đánh giá...
+
                     </div>
+
+                ) : error ? (
+
+                    <p>{error}</p>
+
+                ) : reviews.length > 0 ? (
+
+                    reviews.map(review => (
+
+                        <div
+
+                            key={review._id}
+
+                            className="review-item"
+
+                        >
+
+                            <div className="review-header">
+
+                                <div className="review-user-info">
+
+                                    <span className="review-user-name">
+
+                                        {review.userName || "Khách hàng"}
+
+                                    </span>
+
+                                    {review.verified && (
+
+                                        <span style={{
+
+                                            color: "#15803d",
+
+                                            fontSize: "12px",
+
+                                            fontWeight: "500"
+
+                                        }}>
+
+                                            ✓ Đã mua hàng
+
+                                        </span>
+
+                                    )}
+
+                                    <span className="review-date">
+
+                                        {formatDate(review.createdAt)}
+
+                                    </span>
+
+                                </div>
+
+                                <div className="review-rating">
+
+                                    {renderStars(review.rating)}
+
+                                </div>
+
+                            </div>
+
+                            <p className="review-comment">
+
+                                {review.comment}
+
+                            </p>
+
+                            {/* ẢNH ĐÁNH GIÁ */}
+
+                            {review.images?.length > 0 && (
+
+                                <div className="review-images">
+
+                                    {review.images.map((img, idx) => {
+
+                                        const src =
+
+                                            `${url}/images/reviews/${encodeURIComponent(img)}`;
+
+                                        return (
+
+                                            <a
+
+                                                key={idx}
+
+                                                href={src}
+
+                                                target="_blank"
+
+                                                rel="noreferrer"
+
+                                            >
+
+                                                <img
+
+                                                    src={src}
+
+                                                    alt={`Ảnh đánh giá ${idx + 1}`}
+
+                                                    loading="lazy"
+
+                                                    style={{
+
+                                                        width: "100px",
+
+                                                        height: "100px",
+
+                                                        objectFit: "cover",
+
+                                                        borderRadius: "8px"
+
+                                                    }}
+
+                                                />
+
+                                            </a>
+                                        );
+                                    })}
+
+                                </div>
+
+                            )}
+
+                            {/* NÚT HỮU ÍCH */}
+
+                            <div className="review-actions">
+
+                                <button
+
+                                    type="button"
+
+                                    onClick={() =>
+                                        handleMarkHelpful(review._id)
+                                    }
+
+                                >
+
+                                    👍 Hữu ích ({review.helpfulVotes || 0})
+
+                                </button>
+
+                            </div>
+
+                            {/* PHẢN HỒI ADMIN */}
+
+                            {review.adminReply?.message && (
+
+                                <div className="admin-reply">
+
+                                    <strong>
+
+                                        Phản hồi từ Tomato Food
+
+                                    </strong>
+
+                                    <p>
+
+                                        {review.adminReply.message}
+
+                                    </p>
+
+                                    <small>
+
+                                        {formatDate(
+                                            review.adminReply.repliedAt
+                                        )}
+
+                                    </small>
+
+                                </div>
+
+                            )}
+
+                        </div>
+
+                    ))
+
+                ) : (
+
+                    <div className="no-reviews">
+
+                        Chưa có đánh giá phù hợp.
+
+                    </div>
+
                 )}
+
             </div>
+
         </div>
     );
 };

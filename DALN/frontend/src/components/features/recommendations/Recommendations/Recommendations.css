@@ -39,10 +39,65 @@
     box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
 }
 
-.recommendation-image {
+
+.recommendation-image-container {
+    position: relative;
     width: 100%;
     height: 180px;
+    overflow: hidden;
+}
+
+.recommendation-image {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
+    cursor: pointer;
+    display: block;
+}
+
+
+.recommendation-image-container .favorite-button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 6;
+}
+
+
+.recommendation-add {
+    position: absolute;
+    width: 35px;
+    height: 35px;
+    bottom: 10px;
+    right: 10px;
+    cursor: pointer;
+    z-index: 5;
+}
+
+
+.recommendation-counter {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 50px;
+    background: white;
+    z-index: 5;
+}
+
+.recommendation-counter img {
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+}
+
+.recommendation-counter p {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .recommendation-info {
@@ -57,6 +112,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.recommendation-name:hover {
+    color: tomato;
 }
 
 .recommendation-category {
@@ -68,7 +128,7 @@
 .recommendation-price {
     font-size: 18px;
     font-weight: bold;
-    color: #4CAF50;
+    color: tomato;
 }
 
 .recommendation-rating {
@@ -98,7 +158,7 @@
         gap: 15px;
     }
 
-    .recommendation-image {
+    .recommendation-image-container {
         height: 140px;
     }
 

@@ -19,7 +19,6 @@ const Dashboard = ({ url }) => {
 
     const fetchDashboardData = async () => {
         try {
-            // Lấy danh sách đơn hàng
             const token = localStorage.getItem("adminToken");
 
             const ordersResponse = await axios.get(`${url}/api/order/list`, {
@@ -31,15 +30,12 @@ const Dashboard = ({ url }) => {
             if (ordersResponse.data.success) {
                 const orders = ordersResponse.data.data;
 
-                // Tính tổng doanh thu
                 const revenue = orders.reduce((sum, order) => {
                     return order.payment ? sum + order.amount : sum;
                 }, 0);
 
-                // Lấy 5 đơn hàng gần đây nhất
                 const recent = orders.slice(0, 5);
 
-                // Tính số lượng sản phẩm đã bán
                 const productSales = {};
 
                 orders.forEach(order => {
@@ -72,7 +68,6 @@ const Dashboard = ({ url }) => {
                 setTopProducts(topProds);
             }
 
-            // Lấy số lượng món ăn trong thực đơn
             const foodResponse = await axios.get(`${url}/api/food/list`);
 
             if (foodResponse.data.success) {

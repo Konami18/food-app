@@ -1,47 +1,240 @@
-import React, { useContext } from 'react'
-import './FoodItem.css'
-import { assets } from '../../../assets/assets'
-import { StoreContext } from '../../../context/StoreContext'
-import { useNavigate } from 'react-router-dom'
-import FavoriteButton from '../FavoriteButton/FavoriteButton'
+import React, { useContext } from "react";
 
+import "./FoodItem.css";
 
-const FoodItem = ({ id, name, price, description, image }) => {
+import { assets } from "../../../assets/assets";
 
-  const { cartItems, setCartItems, addToCart, removeFromCart, url} = useContext(StoreContext);
+import { StoreContext } from "../../../context/StoreContext";
+
+import { useNavigate } from "react-router-dom";
+
+import FavoriteButton from "../FavoriteButton/FavoriteButton";
+
+const FoodItem = ({
+
+  id,
+  name,
+  price,
+  description,
+  image,
+  averageRating = 0,
+  totalReviews = 0
+
+}) => {
+
+  const {
+
+    cartItems,
+    addToCart,
+    removeFromCart,
+    url
+
+  } = useContext(StoreContext);
+
   const navigate = useNavigate();
 
   return (
-    <div className='food-item' >
+
+    <div className="food-item">
+
+      {/* HÌNH ẢNH MÓN ĂN */}
+
       <div className="food-item-img-container">
+
+        {/* NÚT YÊU THÍCH */}
+
         <FavoriteButton foodId={id} />
-        <img 
-          className='food-item-image' 
-          src={url+"/images/"+image} 
-          alt="" 
+
+        <img
+
+          className="food-item-image"
+
+          src={url + "/images/" + image}
+
+          alt={name}
+
           onClick={() => navigate(`/food/${id}`)}
-          style={{cursor: 'pointer'}}
+
+          style={{ cursor: "pointer" }}
+
         />
-        {!cartItems[id]
-          ? <img className='add' onClick={() => addToCart(id)} src={assets.add_icon_white} alt="" />
-          : <div className='food-item-counter'>
-            <img onClick={() => removeFromCart(id)} src={assets.remove_icon_red} alt="" />
+
+        {/* THÊM VÀO GIỎ HÀNG */}
+
+        {!cartItems[id] ? (
+
+          <img
+
+            className="add"
+
+            onClick={() => addToCart(id)}
+
+            src={assets.add_icon_white}
+
+            alt="Thêm vào giỏ hàng"
+
+          />
+
+        ) : (
+
+          <div className="food-item-counter">
+
+            <img
+
+              onClick={() => removeFromCart(id)}
+
+              src={assets.remove_icon_red}
+
+              alt="Giảm số lượng"
+
+            />
+
             <p>{cartItems[id]}</p>
-            <img onClick={() => addToCart(id)} src={assets.add_icon_green} alt="" />
+
+            <img
+
+              onClick={() => addToCart(id)}
+
+              src={assets.add_icon_green}
+
+              alt="Tăng số lượng"
+
+            />
+
           </div>
 
-        }
-      </div>
-      <div className="food-item-info">
-        <div className="food-item-name-rating">
-          <p onClick={() => navigate(`/food/${id}`)} style={{cursor: 'pointer'}}>{name}</p>
-          <img src={assets.rating_starts} alt="" />
-        </div>
-        <p className="food-item-desc">{description}</p>
-        <p className="food-item-price">{(price * 1000).toLocaleString('vi-VN')}₫</p>
-      </div>
-    </div>
-  )
-}
+        )}
 
-export default FoodItem
+      </div>
+
+      {/* THÔNG TIN MÓN ĂN */}
+
+      <div className="food-item-info">
+
+        {/* TÊN MÓN ĂN */}
+
+        <div className="food-item-name-rating">
+
+          <p
+
+            onClick={() => navigate(`/food/${id}`)}
+
+            style={{ cursor: "pointer" }}
+
+            title={name}
+
+          >
+
+            {name}
+
+          </p>
+
+        </div>
+
+        {/* MÔ TẢ MÓN ĂN */}
+
+        <p className="food-item-desc">
+
+          {description}
+
+        </p>
+
+        {/* ĐÁNH GIÁ THỰC TẾ CỦA KHÁCH HÀNG */}
+
+        <div
+
+          style={{
+
+            minHeight: "22px",
+
+            display: "flex",
+
+            alignItems: "center",
+
+            gap: "6px",
+
+            fontSize: "14px",
+
+            color: "#666"
+
+          }}
+
+        >
+
+          {Number(totalReviews) > 0 &&
+
+            Number(averageRating) > 0 && (
+
+              <>
+
+                <span
+
+                  style={{
+
+                    color: "#f5a623",
+
+                    fontSize: "18px"
+
+                  }}
+
+                >
+
+                  ★
+
+                </span>
+
+                <span
+
+                  style={{
+
+                    fontWeight: "600",
+
+                    color: "#333"
+
+                  }}
+
+                >
+
+                  {Number(averageRating).toFixed(1)}/5
+
+                </span>
+
+                <span
+
+                  style={{
+
+                    fontSize: "13px",
+
+                    color: "#777"
+
+                  }}
+
+                >
+
+                  ({totalReviews} đánh giá)
+
+                </span>
+
+              </>
+
+            )}
+
+        </div>
+
+        {/* GIÁ MÓN ĂN */}
+
+        <p className="food-item-price">
+
+          {(Number(price) * 1000)
+            .toLocaleString("vi-VN")}₫
+
+        </p>
+
+      </div>
+
+    </div>
+
+  );
+};
+
+export default FoodItem;

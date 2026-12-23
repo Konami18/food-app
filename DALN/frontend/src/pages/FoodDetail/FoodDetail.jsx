@@ -29,7 +29,7 @@ const FoodDetail = ({ setShowLogin }) => {
     return (
         <div className='food-detail'>
             <span className='back-button' onClick={() => navigate(-1)}>
-                ← Back to Menu
+                ← Quay lại
             </span>
             
             <div className='food-detail-container'>

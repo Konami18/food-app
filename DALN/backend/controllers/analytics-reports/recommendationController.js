@@ -1,23 +1,23 @@
 import orderModel from '../../models/order/orderModel.js';
 import foodModel from '../../models/product/foodModel.js';
 
-// Get personalized recommendations based on order history
+// Lấy gợi ý cá nhân hóa dựa trên lịch sử đặt hàng
 const getPersonalizedRecommendations = async (req, res) => {
     try {
         const userId = req.body.userId;
 
-        // Get user's order history
+        // Lấy lịch sử đơn hàng của người dùng
         const userOrders = await orderModel.find({ userId, payment: true });
-        
+
         if (userOrders.length === 0) {
-            // New user - return trending items
+            // Người dùng mới - trả về các món đang thịnh hành
             return getTrendingItems(req, res);
         }
 
-        // Extract all items user has ordered
+        // Trích xuất tất cả các món người dùng đã đặt
         const orderedFoodIds = new Set();
         const categoryPreferences = {};
-        
+
         userOrders.forEach(order => {
             order.items.forEach(item => {
                 orderedFoodIds.add(item._id || item.id);
@@ -28,50 +28,50 @@ const getPersonalizedRecommendations = async (req, res) => {
             });
         });
 
-        // Find favorite category
+        // Tìm danh mục yêu thích nhất
         const favoriteCategory = Object.keys(categoryPreferences).sort(
             (a, b) => categoryPreferences[b] - categoryPreferences[a]
         )[0];
 
-        // Get recommendations from favorite category (exclude already ordered)
+        // Lấy gợi ý từ danh mục yêu thích (loại trừ các món đã đặt)
         const recommendations = await foodModel.find({
             category: favoriteCategory,
             _id: { $nin: Array.from(orderedFoodIds) }
         }).limit(8);
 
-        // If not enough, add popular items from other categories
+        // Nếu không đủ số lượng, bổ sung thêm các món phổ biến từ danh mục khác
         if (recommendations.length < 8) {
             const additionalItems = await foodModel.find({
                 _id: { $nin: Array.from(orderedFoodIds) }
             })
-            .sort({ totalReviews: -1 })
-            .limit(8 - recommendations.length);
-            
+                .sort({ totalReviews: -1 })
+                .limit(8 - recommendations.length);
+
             recommendations.push(...additionalItems);
         }
 
         res.json({
             success: true,
             data: recommendations,
-            reason: `Based on your love for ${favoriteCategory}`
+            reason: `Dựa trên sở thích của bạn về món ${favoriteCategory}`
         });
 
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error getting recommendations" });
+        res.json({ success: false, message: "Lỗi khi lấy danh sách gợi ý" });
     }
 };
 
-// Get trending/popular items
+// Lấy các món đang thịnh hành / phổ biến
 const getTrendingItems = async (req, res) => {
     try {
-        // Find items that appear most in recent orders
+        // Tìm các món xuất hiện nhiều nhất trong các đơn hàng gần đây
         const recentOrders = await orderModel.find({ payment: true })
             .sort({ date: -1 })
             .limit(100);
 
         const itemCounts = {};
-        
+
         recentOrders.forEach(order => {
             order.items.forEach(item => {
                 const itemId = item._id || item.id;
@@ -81,7 +81,7 @@ const getTrendingItems = async (req, res) => {
             });
         });
 
-        // Sort by count and get top items
+        // Sắp xếp theo số lượng và lấy các món hàng đầu
         const trendingIds = Object.entries(itemCounts)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 8)
@@ -94,27 +94,27 @@ const getTrendingItems = async (req, res) => {
         res.json({
             success: true,
             data: trendingItems,
-            reason: "Trending now"
+            reason: "Đang thịnh hành"
         });
 
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error getting trending items" });
+        res.json({ success: false, message: "Lỗi khi lấy danh sách món thịnh hành" });
     }
 };
 
-// Get similar items based on category and price range
+// Lấy các món tương tự dựa trên danh mục và khoảng giá
 const getSimilarItems = async (req, res) => {
     try {
         const { foodId } = req.params;
 
         const food = await foodModel.findById(foodId);
         if (!food) {
-            return res.json({ success: false, message: "Food not found" });
+            return res.json({ success: false, message: "Không tìm thấy món ăn" });
         }
 
-        // Find similar items in same category, similar price range
-        const priceRange = food.price * 0.3; // +/- 30% price range
+        // Tìm các món tương tự cùng danh mục, khoảng giá tương đương
+        const priceRange = food.price * 0.3; // Khoảng giá +/- 30%
 
         const similarItems = await foodModel.find({
             _id: { $ne: foodId },
@@ -128,21 +128,21 @@ const getSimilarItems = async (req, res) => {
         res.json({
             success: true,
             data: similarItems,
-            reason: `Các Món Ăn Tương Tự ${food.name}`
+            reason: `Các món ăn tương tự ${food.name}`
         });
 
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error getting similar items" });
+        res.json({ success: false, message: "Lỗi khi lấy danh sách món tương tự" });
     }
 };
 
-// Get frequently bought together
+// Lấy các món thường được mua cùng nhau
 const getFrequentlyBoughtTogether = async (req, res) => {
     try {
         const { foodId } = req.params;
 
-        // Find orders containing this item
+        // Tìm các đơn hàng có chứa món ăn này
         const orders = await orderModel.find({
             payment: true,
             'items._id': foodId
@@ -159,7 +159,7 @@ const getFrequentlyBoughtTogether = async (req, res) => {
             });
         });
 
-        // Get top 4 frequently bought together items
+        // Lấy 4 món thường được mua cùng nhau nhất
         const frequentIds = Object.entries(itemCounts)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 4)
@@ -172,18 +172,18 @@ const getFrequentlyBoughtTogether = async (req, res) => {
         res.json({
             success: true,
             data: frequentItems,
-            reason: "Frequently bought together"
+            reason: "Thường được mua cùng nhau"
         });
 
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error getting frequently bought items" });
+        res.json({ success: false, message: "Lỗi khi lấy danh sách món thường mua cùng" });
     }
 };
 
-export { 
-    getPersonalizedRecommendations, 
-    getTrendingItems, 
+export {
+    getPersonalizedRecommendations,
+    getTrendingItems,
     getSimilarItems,
     getFrequentlyBoughtTogether
 };

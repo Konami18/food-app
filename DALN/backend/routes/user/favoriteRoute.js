@@ -4,7 +4,6 @@ import authMiddleware from "../../middleware/auth.js";
 
 const favoriteRouter = express.Router();
 
-// All routes require authentication
 favoriteRouter.post("/add", authMiddleware, addToFavorites);
 favoriteRouter.post("/remove", authMiddleware, removeFromFavorites);
 favoriteRouter.post("/list", authMiddleware, getFavorites);

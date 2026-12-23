@@ -1,31 +1,141 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap');
-*{
-  padding: 0;
-  margin: 0;
-  box-sizing: border-box;
-  font-family: 'Outfit', sans-serif;
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+
+
+
+
+:root {
+
+  --font-main: "Be Vietnam Pro", Arial, sans-serif;
+
+  --toastify-font-family: var(--font-main);
+
+  font-family: var(--font-main);
+
+  font-size: 100%;
+
+  line-height: 1.5;
+
   scroll-behavior: smooth;
+
 }
 
-body{
+
+
+* {
+
+  margin: 0;
+
+  padding: 0;
+
+  box-sizing: border-box;
+
+}
+
+
+
+
+body {
+
   min-height: 100vh;
+
+  font-weight: 400;
+
 }
 
-a{
+
+
+
+button,
+input,
+textarea,
+select,
+option {
+
+  font-family: inherit;
+
+  font-size: 1rem;
+
+  line-height: 1.4;
+
+}
+
+
+
+
+button,
+label,
+th {
+
+  font-weight: 500;
+
+}
+
+
+
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+
+  line-height: 1.35;
+
+  font-weight: 600;
+
+}
+
+
+
+
+h1,
+strong,
+b {
+
+  font-weight: 700;
+
+}
+
+
+
+
+a {
+
   text-decoration: none;
+
   color: inherit;
+
 }
 
-.app{
+
+
+.app {
+
   width: 80%;
+
   margin: auto;
+
 }
+
+
+
 
 @keyframes fadeIn {
-  0%{
+
+  from {
+
     opacity: 0;
+
   }
-  100%{
+
+  to {
+
     opacity: 1;
+
   }
+
 }

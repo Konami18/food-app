@@ -126,9 +126,33 @@ const Reviews = ({ url }) => {
                             <div className='review-card-header'>
                                 <div className='review-user-info'>
                                     <span className='review-user-name'>{review.userName}</span>
-                                    <span className='review-food-name'>
-                                        {review.foodId?.name || 'Món ăn'}
+                                    <span className="review-food-name">
+
+                                        {review.foodName ||
+                                            review.foodId?.name ||
+                                            "Món ăn"}
+
                                     </span>
+
+                                    {review.orderId && (
+
+                                        <span style={{
+
+                                            fontSize: "13px",
+
+                                            color: "#666",
+
+                                            fontWeight: "500"
+
+                                        }}>
+
+                                            Mã đơn hàng: #
+
+                                            {review.orderId.slice(-8).toUpperCase()}
+
+                                        </span>
+
+                                    )}
                                     <span className='review-date'>{formatDate(review.createdAt)}</span>
                                 </div>
                                 <div className='review-rating'>{renderStars(review.rating)}</div>
@@ -138,15 +162,61 @@ const Reviews = ({ url }) => {
                                 <p className='review-comment'>{review.comment}</p>
 
                                 {review.images && review.images.length > 0 && (
-                                    <div className='review-images'>
-                                        {review.images.map((img, idx) => (
-                                            <img
-                                                key={idx}
-                                                src={`${url}/images/${img}`}
-                                                alt="Hình ảnh đánh giá"
-                                            />
-                                        ))}
+
+                                    <div className="review-images">
+
+                                        {review.images.map((img, idx) => {
+
+                                            const imageUrl =
+
+                                                `${url}/images/reviews/${encodeURIComponent(img)}`;
+
+                                            return (
+
+                                                <a
+
+                                                    key={idx}
+
+                                                    href={imageUrl}
+
+                                                    target="_blank"
+
+                                                    rel="noreferrer"
+
+                                                >
+
+                                                    <img
+
+                                                        src={imageUrl}
+
+                                                        alt={`Ảnh đánh giá ${idx + 1}`}
+
+                                                        loading="lazy"
+
+                                                        style={{
+
+                                                            width: "110px",
+
+                                                            height: "110px",
+
+                                                            objectFit: "cover",
+
+                                                            borderRadius: "10px",
+
+                                                            cursor: "pointer",
+
+                                                            border: "1px solid #eee"
+
+                                                        }}
+
+                                                    />
+
+                                                </a>
+                                            );
+                                        })}
+
                                     </div>
+
                                 )}
 
                                 <div className='review-stats'>

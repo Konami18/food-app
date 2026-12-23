@@ -1,18 +1,72 @@
-import { createContext, useEffect, useState } from "react";
+
+import { createContext, useEffect, useState, useCallback } from "react";
 import axios from "axios";
 
 export const StoreContext = createContext(null);
 
 const StoreProvider = (props) => {
+
     const [cartItems, setCartItems] = useState({});
+    const [food_list, setFoodList] = useState([]);
+
     const [token, setToken] = useState(
         localStorage.getItem("token") || ""
     );
-    const [food_list, setFoodList] = useState([]);
+
+    const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+    const [pointsLoading, setPointsLoading] = useState(false);
 
     const url = import.meta.env.VITE_API_URL || "http://localhost:4000";
-    // Thêm món vào giỏ hàng
+
+
+    const fetchLoyaltyPoints = useCallback(async (userToken = token) => {
+
+        if (!userToken) {
+            setLoyaltyPoints(0);
+            return;
+        }
+
+        try {
+            setPointsLoading(true);
+
+            const response = await axios.post(
+                `${url}/api/loyalty/points`,
+                {},
+                {
+                    headers: { token: userToken }
+                }
+            );
+
+            if (response.data.success) {
+
+                const points =
+                    response.data.points ??
+                    response.data.loyaltyPoints ??
+                    response.data.data?.loyaltyPoints ??
+                    response.data.data?.points ??
+                    0;
+
+                setLoyaltyPoints(Number(points) || 0);
+            }
+
+        } catch (error) {
+            console.error(
+                "Lỗi tải điểm thưởng:",
+                error.response?.data || error.message
+            );
+        } finally {
+            setPointsLoading(false);
+        }
+
+    }, [url, token]);
+
+
+    const refreshLoyaltyPoints = async () => {
+        await fetchLoyaltyPoints();
+    };
+
     const addToCart = async (itemId) => {
+
         setCartItems((prev) => ({
             ...prev,
             [itemId]: (prev[itemId] || 0) + 1,
@@ -26,13 +80,14 @@ const StoreProvider = (props) => {
                     { headers: { token } }
                 );
             } catch (error) {
-                console.error("Lỗi thêm món vào giỏ hàng:", error);
+                console.error("Lỗi thêm món:", error);
             }
         }
     };
 
-    // Xóa bớt một món khỏi giỏ hàng
+
     const removeFromCart = async (itemId) => {
+
         setCartItems((prev) => {
             const currentQuantity = prev[itemId] || 0;
 
@@ -56,17 +111,19 @@ const StoreProvider = (props) => {
                     { headers: { token } }
                 );
             } catch (error) {
-                console.error("Lỗi xóa món khỏi giỏ hàng:", error);
+                console.error("Lỗi xóa món:", error);
             }
         }
     };
 
-    // Tính tổng tiền giỏ hàng
     const getTotalCartAmount = () => {
+
         let totalAmount = 0;
 
         for (const item in cartItems) {
+
             if (cartItems[item] > 0) {
+
                 const itemInfo = food_list.find(
                     (product) => product._id === item
                 );
@@ -81,31 +138,23 @@ const StoreProvider = (props) => {
         return totalAmount;
     };
 
-    // Lấy danh sách món ăn từ backend
+
     const fetchFoodList = async () => {
+
         try {
             const response = await axios.get(
                 `${url}/api/food/list`
             );
 
             if (response.data.success) {
+
                 const foods = Array.isArray(response.data.data)
                     ? response.data.data
                     : [];
 
                 setFoodList(foods);
-
-                console.log(
-                    "Đã tải danh sách món ăn:",
-                    foods.length,
-                    "món"
-                );
-            } else {
-                console.error(
-                    "Backend không trả về danh sách món ăn:",
-                    response.data.message
-                );
             }
+
         } catch (error) {
             console.error(
                 "Lỗi tải danh sách món ăn:",
@@ -114,18 +163,22 @@ const StoreProvider = (props) => {
         }
     };
 
-    // Lấy dữ liệu giỏ hàng từ backend
+
     const loadCartData = async (userToken) => {
+
         try {
             const response = await axios.post(
                 `${url}/api/cart/get`,
                 {},
-                { headers: { token: userToken } }
+                {
+                    headers: { token: userToken }
+                }
             );
 
             if (response.data.success) {
                 setCartItems(response.data.cartData || {});
             }
+
         } catch (error) {
             console.error(
                 "Lỗi tải giỏ hàng:",
@@ -134,33 +187,56 @@ const StoreProvider = (props) => {
         }
     };
 
-    // Tải dữ liệu khi ứng dụng khởi động
     useEffect(() => {
-        const loadData = async () => {
-            await fetchFoodList();
 
-            const savedToken = localStorage.getItem("token");
+        fetchFoodList();
 
-            if (savedToken) {
-                setToken(savedToken);
-                await loadCartData(savedToken);
-            }
-        };
+        const savedToken = localStorage.getItem("token");
 
-        loadData();
+        if (savedToken) {
+            setToken(savedToken);
+            loadCartData(savedToken);
+        }
+
     }, []);
 
+
+    useEffect(() => {
+
+        if (token) {
+            fetchLoyaltyPoints(token);
+        } else {
+            setLoyaltyPoints(0);
+            setCartItems({});
+        }
+
+    }, [token, fetchLoyaltyPoints]);
+
     const contextValue = {
+
         food_list,
         setFoodList,
+        fetchFoodList,
+
+
         cartItems,
         setCartItems,
+
         addToCart,
         removeFromCart,
+
         getTotalCartAmount,
+
         url,
+
         token,
         setToken,
+
+        loyaltyPoints,
+        setLoyaltyPoints,
+        fetchLoyaltyPoints,
+        refreshLoyaltyPoints,
+        pointsLoading
     };
 
     return (

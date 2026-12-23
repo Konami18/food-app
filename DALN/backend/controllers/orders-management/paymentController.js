@@ -6,7 +6,7 @@ const generatePaymentQR = async (req, res) => {
         const { orderId, amount, bankCode = "VIETQR" } = req.body;
 
         const accountNumber = process.env.BANK_ACCOUNT_NUMBER || "0123456789";
-        const accountName = process.env.BANK_ACCOUNT_NAME || "DALN FOOD DELIVERY";
+        const accountName = process.env.BANK_ACCOUNT_NAME || "PHAM VAN DUY";
         const bankCode_upper = bankCode.toUpperCase();
 
         const amountVND = Math.round(amount);

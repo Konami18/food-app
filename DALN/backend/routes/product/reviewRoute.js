@@ -1,104 +1,188 @@
-// import express from "express";
-// import { 
-//     addReview, 
-//     getFoodReviews, 
-//     getAllReviews, 
-//     deleteReview,
-//     markHelpful,
-//     addAdminReply,
-//     getReviewsFiltered
-// } from "../../controllers/products-management/reviewController.js";
-// import authMiddleware from "../../middleware/auth.js";
-// import multer from "multer";
-
-// const reviewRouter = express.Router();
-
-// // Image storage configuration for review images
-// const storage = multer.diskStorage({
-//     destination: "uploads/reviews",
-//     filename: (req, file, cb) => {
-//         return cb(null, `${Date.now()}_${file.originalname}`);
-//     }
-// });
-
-// const upload = multer({ storage: storage });
-
-// // Add review (requires authentication)
-// reviewRouter.post("/add", authMiddleware, upload.array("images", 5), addReview);
-
-// // Get reviews for a specific food
-// reviewRouter.get("/food/:foodId", getFoodReviews);
-
-// // Get reviews with filters
-// reviewRouter.get("/food/:foodId/filtered", getReviewsFiltered);
-
-// // Mark review as helpful (requires authentication)
-// reviewRouter.post("/helpful/:reviewId", authMiddleware, markHelpful);
-
-// // Admin reply to review
-// reviewRouter.post("/reply/:reviewId", addAdminReply);
-
-// // Get all reviews (admin)
-// reviewRouter.get("/all", getAllReviews);
-
-// // Delete review (admin)
-// reviewRouter.post("/delete", deleteReview);
-
-// export default reviewRouter;
-
-
-
 import express from "express";
-import {
-    addReview,
-    getFoodReviews,
-    getAllReviews,
-    deleteReview,
-    markHelpful,
-    addAdminReply,
-    getReviewsFiltered
-} from "../../controllers/products-management/reviewController.js";
 
-import authMiddleware from "../../middleware/auth.js";
-import authAdmin from "../../middleware/authAdmin.js";
 import multer from "multer";
 
-const reviewRouter = express.Router();
+import { rateLimit } from "express-rate-limit";
 
-// Image storage configuration for review images
-const storage = multer.diskStorage({
-    destination: "uploads/reviews",
-    filename: (req, file, cb) => {
-        return cb(null, `${Date.now()}_${file.originalname}`);
+import auth from "../../middleware/auth.js";
+
+import admin from "../../middleware/authAdmin.js";
+
+import Review from "../../models/product/reviewModel.js";
+
+import {
+
+    addReview,
+
+    getFoodReviews,
+
+    getAllReviews,
+
+    deleteReview,
+
+    markHelpful,
+
+    addAdminReply,
+
+    getReviewsFiltered
+
+} from "../../controllers/products-management/reviewController.js";
+
+const router = express.Router();
+
+
+const upload = multer({
+
+    storage: multer.memoryStorage(),
+
+    limits: {
+
+        files: 5,
+
+        fileSize: 5 * 1024 * 1024,
+
+        fields: 6,
+
+        fieldSize: 8192
     }
-});
 
-const upload = multer({ storage: storage });
+}).array("images", 5);
 
-// Khách hàng đã đăng nhập gửi đánh giá
-reviewRouter.post(
+
+
+router.post(
+
     "/add",
-    authMiddleware,
-    upload.array("images", 5),
+
+    auth,
+
+    rateLimit({
+
+        windowMs: 60000,
+
+        limit: 12,
+
+        keyGenerator: req => String(req.userId),
+
+        message: {
+
+            success: false,
+
+            message: "Vui lòng thử lại sau một phút."
+        }
+    }),
+
+    (req, res, next) => {
+
+        upload(req, res, error => {
+
+            if (error) {
+
+                return res.status(400).json({
+
+                    success: false,
+
+                    message:
+                        "Tối đa 5 ảnh, mỗi ảnh không quá 5 MB."
+                });
+            }
+
+            next();
+        });
+    },
+
     addReview
 );
 
-// Công khai: xem đánh giá của một món ăn
-reviewRouter.get("/food/:foodId", getFoodReviews);
 
-// Công khai: xem đánh giá có bộ lọc
-reviewRouter.get("/food/:foodId/filtered", getReviewsFiltered);
+router.get(
 
-// Khách hàng đã đăng nhập đánh dấu đánh giá hữu ích
-reviewRouter.post("/helpful/:reviewId", authMiddleware, markHelpful);
+    "/mine/:orderId",
 
-// Chỉ admin được phản hồi đánh giá
-reviewRouter.post("/reply/:reviewId", authAdmin, addAdminReply);
+    auth,
 
-// Chỉ admin được xem tất cả đánh giá
-reviewRouter.get("/all", authAdmin, getAllReviews);
+    async (req, res) => {
 
-// Chỉ admin được xóa đánh giá
-reviewRouter.post("/delete", authAdmin, deleteReview);
+        try {
 
-export default reviewRouter;
+            const { orderId } = req.params;
+
+            if (!/^[a-f\d]{24}$/i.test(orderId)) {
+
+                return res.status(400).json({
+
+                    success: false,
+
+                    message: "Mã đơn hàng không hợp lệ."
+                });
+            }
+
+            const data = await Review.find({
+
+                orderId,
+
+                userId: req.userId
+
+            }).select(
+
+                "foodId rating comment images adminReply"
+            );
+
+            return res.json({
+
+                success: true,
+
+                data
+            });
+
+        } catch (error) {
+
+            return res.status(500).json({
+
+                success: false,
+
+                message: "Không thể lấy đánh giá."
+            });
+        }
+    }
+);
+
+
+
+router.get(
+    "/food/:foodId",
+    getFoodReviews
+);
+
+router.get(
+    "/food/:foodId/filtered",
+    getReviewsFiltered
+);
+
+
+router.post(
+    "/helpful/:reviewId",
+    auth,
+    markHelpful
+);
+
+
+router.get(
+    "/all",
+    admin,
+    getAllReviews
+);
+
+router.post(
+    "/reply/:reviewId",
+    admin,
+    addAdminReply
+);
+
+router.post(
+    "/delete",
+    admin,
+    deleteReview
+);
+
+export default router;

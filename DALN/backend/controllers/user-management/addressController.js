@@ -1,146 +1,352 @@
+
 import userModel from "../../models/user/userModel.js";
 
-// Add new address
+// ===============================
+// ADD ADDRESS
+// ===============================
 const addAddress = async (req, res) => {
     try {
         const userId = req.body.userId;
         const addressData = req.body.address;
 
+        if (!userId) {
+            return res.json({
+                success: false,
+                message: "User ID is missing"
+            });
+        }
+
+        if (!addressData) {
+            return res.json({
+                success: false,
+                message: "Address information is missing"
+            });
+        }
+
         const user = await userModel.findById(userId);
+
         if (!user) {
-            return res.json({ success: false, message: "User not found" });
+            return res.json({
+                success: false,
+                message: "User not found"
+            });
         }
 
-        // If this is the first address or marked as default, set it as default
-        if (user.addresses.length === 0 || addressData.isDefault) {
-            // Remove default from other addresses
-            user.addresses.forEach(addr => addr.isDefault = false);
-            addressData.isDefault = true;
+        const {
+            label,
+            firstName,
+            lastName,
+            street,
+            city,
+            state,
+            zipcode,
+            country,
+            phone,
+            isDefault
+        } = addressData;
+
+        // Validate required fields
+        if (
+            !label ||
+            !firstName ||
+            !lastName ||
+            !street ||
+            !city ||
+            !country ||
+            !phone
+        ) {
+            return res.json({
+                success: false,
+                message: "Please fill in all required fields"
+            });
         }
 
-        user.addresses.push(addressData);
+        // First address automatically becomes default
+        const shouldBeDefault =
+            user.addresses.length === 0 || isDefault === true;
+
+        // Remove default from other addresses
+        if (shouldBeDefault) {
+            user.addresses.forEach(address => {
+                address.isDefault = false;
+            });
+        }
+
+        user.addresses.push({
+            label: label.trim(),
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            street: street.trim(),
+            city: city.trim(),
+            state: state || "",
+            zipcode: zipcode || "",
+            country: country.trim(),
+            phone: phone.trim(),
+            isDefault: shouldBeDefault
+        });
+
         await user.save();
 
-        res.json({ success: true, message: "Address added successfully", data: user.addresses });
+        return res.json({
+            success: true,
+            message: "Address added successfully",
+            data: user.addresses
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error adding address" });
+        console.error("Add address error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Error adding address"
+        });
     }
 };
 
-// Get all addresses
+
+// ===============================
+// GET ALL ADDRESSES
+// ===============================
 const getAddresses = async (req, res) => {
     try {
         const userId = req.body.userId;
 
-        const user = await userModel.findById(userId).select('addresses');
-        if (!user) {
-            return res.json({ success: false, message: "User not found" });
+        if (!userId) {
+            return res.json({
+                success: false,
+                message: "User ID is missing"
+            });
         }
 
-        res.json({ success: true, data: user.addresses });
+        const user = await userModel
+            .findById(userId)
+            .select("addresses");
+
+        if (!user) {
+            return res.json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.json({
+            success: true,
+            data: user.addresses
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error fetching addresses" });
+        console.error("Get addresses error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Error fetching addresses"
+        });
     }
 };
 
-// Update address
+
+// ===============================
+// UPDATE ADDRESS
+// ===============================
 const updateAddress = async (req, res) => {
     try {
         const userId = req.body.userId;
         const { addressId, addressData } = req.body;
 
+        if (!userId || !addressId || !addressData) {
+            return res.json({
+                success: false,
+                message: "Missing address information"
+            });
+        }
+
         const user = await userModel.findById(userId);
+
         if (!user) {
-            return res.json({ success: false, message: "User not found" });
+            return res.json({
+                success: false,
+                message: "User not found"
+            });
         }
 
-        const addressIndex = user.addresses.findIndex(addr => addr._id.toString() === addressId);
-        if (addressIndex === -1) {
-            return res.json({ success: false, message: "Address not found" });
+        const address = user.addresses.id(addressId);
+
+        if (!address) {
+            return res.json({
+                success: false,
+                message: "Address not found"
+            });
         }
 
-        // If setting as default, remove default from others
-        if (addressData.isDefault) {
-            user.addresses.forEach(addr => addr.isDefault = false);
+        const allowedFields = [
+            "label",
+            "firstName",
+            "lastName",
+            "street",
+            "city",
+            "state",
+            "zipcode",
+            "country",
+            "phone"
+        ];
+
+        allowedFields.forEach(field => {
+            if (addressData[field] !== undefined) {
+                address[field] = addressData[field];
+            }
+        });
+
+        if (addressData.isDefault === true) {
+            user.addresses.forEach(item => {
+                item.isDefault = false;
+            });
+
+            address.isDefault = true;
         }
 
-        user.addresses[addressIndex] = { ...user.addresses[addressIndex]._doc, ...addressData };
         await user.save();
 
-        res.json({ success: true, message: "Address updated successfully", data: user.addresses });
+        return res.json({
+            success: true,
+            message: "Address updated successfully",
+            data: user.addresses
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error updating address" });
+        console.error("Update address error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Error updating address"
+        });
     }
 };
 
-// Delete address
+
+// ===============================
+// DELETE ADDRESS
+// ===============================
 const deleteAddress = async (req, res) => {
     try {
         const userId = req.body.userId;
         const { addressId } = req.body;
 
+        if (!userId || !addressId) {
+            return res.json({
+                success: false,
+                message: "Missing address information"
+            });
+        }
+
         const user = await userModel.findById(userId);
+
         if (!user) {
-            return res.json({ success: false, message: "User not found" });
+            return res.json({
+                success: false,
+                message: "User not found"
+            });
         }
 
-        const addressIndex = user.addresses.findIndex(addr => addr._id.toString() === addressId);
-        if (addressIndex === -1) {
-            return res.json({ success: false, message: "Address not found" });
+        const address = user.addresses.id(addressId);
+
+        if (!address) {
+            return res.json({
+                success: false,
+                message: "Address not found"
+            });
         }
 
-        const wasDefault = user.addresses[addressIndex].isDefault;
-        user.addresses.splice(addressIndex, 1);
+        const wasDefault = address.isDefault;
 
-        // If deleted address was default, make first address default
+        address.deleteOne();
+
+        // If deleted address was default,
+        // automatically set another address as default.
         if (wasDefault && user.addresses.length > 0) {
             user.addresses[0].isDefault = true;
         }
 
         await user.save();
 
-        res.json({ success: true, message: "Address deleted successfully", data: user.addresses });
+        return res.json({
+            success: true,
+            message: "Address deleted successfully",
+            data: user.addresses
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error deleting address" });
+        console.error("Delete address error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Error deleting address"
+        });
     }
 };
 
-// Set default address
+
+// ===============================
+// SET DEFAULT ADDRESS
+// ===============================
 const setDefaultAddress = async (req, res) => {
     try {
         const userId = req.body.userId;
         const { addressId } = req.body;
 
+        if (!userId || !addressId) {
+            return res.json({
+                success: false,
+                message: "Missing address information"
+            });
+        }
+
         const user = await userModel.findById(userId);
+
         if (!user) {
-            return res.json({ success: false, message: "User not found" });
+            return res.json({
+                success: false,
+                message: "User not found"
+            });
         }
 
-        // Remove default from all addresses
-        user.addresses.forEach(addr => addr.isDefault = false);
+        const address = user.addresses.id(addressId);
 
-        // Set new default
-        const address = user.addresses.find(addr => addr._id.toString() === addressId);
-        if (address) {
-            address.isDefault = true;
-            await user.save();
-            res.json({ success: true, message: "Default address updated", data: user.addresses });
-        } else {
-            res.json({ success: false, message: "Address not found" });
+        if (!address) {
+            return res.json({
+                success: false,
+                message: "Address not found"
+            });
         }
+
+        user.addresses.forEach(item => {
+            item.isDefault = false;
+        });
+
+        address.isDefault = true;
+
+        await user.save();
+
+        return res.json({
+            success: true,
+            message: "Default address updated successfully",
+            data: user.addresses
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error setting default address" });
+        console.error("Set default address error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Error setting default address"
+        });
     }
 };
 
-export { addAddress, getAddresses, updateAddress, deleteAddress, setDefaultAddress };
+
+export {
+    addAddress,
+    getAddresses,
+    updateAddress,
+    deleteAddress,
+    setDefaultAddress
+};

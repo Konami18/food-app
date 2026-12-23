@@ -20,7 +20,6 @@ const AdminLogin = () => {
         try {
             setLoading(true);
 
-            // Xóa phiên admin cũ trước khi đăng nhập lại.
             localStorage.removeItem("adminToken");
 
             const response = await axios.post(
@@ -33,28 +32,23 @@ const AdminLogin = () => {
 
             const data = response.data;
 
-            // Kiểm tra kết quả đăng nhập.
             if (!data.success) {
                 toast.error(data.message || "Đăng nhập thất bại");
                 return;
             }
 
-            // Kiểm tra token do backend trả về.
             if (!data.token) {
                 toast.error("Máy chủ không trả về token đăng nhập");
                 return;
             }
 
-            // Chỉ tài khoản có role admin mới được vào trang quản trị.
             if (data.role !== "admin") {
                 toast.error("Tài khoản không có quyền quản trị");
                 return;
             }
 
-            // Lưu token riêng cho trang admin.
             localStorage.setItem("adminToken", data.token);
 
-            // Kiểm tra token đã được lưu.
             if (!localStorage.getItem("adminToken")) {
                 toast.error("Không thể lưu phiên đăng nhập admin");
                 return;
@@ -62,7 +56,6 @@ const AdminLogin = () => {
 
             toast.success("Đăng nhập Admin thành công");
 
-            // Chuyển đến Dashboard của trang quản trị.
             navigate("/admin", { replace: true });
 
         } catch (error) {

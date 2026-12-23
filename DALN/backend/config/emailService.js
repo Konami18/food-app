@@ -2,12 +2,21 @@ import nodemailer from 'nodemailer';
 
 // Create email transporter
 const createTransporter = () => {
-    return nodemailer.createTransporter({
-        service: 'gmail',
+
+    return nodemailer.createTransport({
+
+        service: "gmail",
+
         auth: {
-            user: process.env.EMAIL_USER, // Your email
-            pass: process.env.EMAIL_PASSWORD // Your app password
-        }
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASSWORD
+        },
+
+        connectionTimeout: 15000,
+
+        greetingTimeout: 10000,
+
+        socketTimeout: 30000
     });
 };
 
@@ -16,7 +25,7 @@ export const sendOrderConfirmation = async (orderData, userEmail, userName) => {
     try {
         const transporter = createTransporter();
 
-        const itemsList = orderData.items.map(item => 
+        const itemsList = orderData.items.map(item =>
             `<li>${item.name} x ${item.quantity} - $${(item.price * item.quantity).toFixed(2)}</li>`
         ).join('');
 
@@ -38,13 +47,13 @@ export const sendOrderConfirmation = async (orderData, userEmail, userName) => {
                         <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0;">
                             <h2 style="color: #667eea; margin-top: 0;">Order Details</h2>
                             <p><strong>Order ID:</strong> #${orderData._id.slice(-8).toUpperCase()}</p>
-                            <p><strong>Order Date:</strong> ${new Date(orderData.date).toLocaleDateString('en-US', { 
-                                year: 'numeric', 
-                                month: 'long', 
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                            })}</p>
+                            <p><strong>Order Date:</strong> ${new Date(orderData.date).toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            })}</p>
                         </div>
                         
                         <h3 style="color: #333;">Items Ordered:</h3>
@@ -97,65 +106,247 @@ export const sendOrderConfirmation = async (orderData, userEmail, userName) => {
     }
 };
 
-// Send order status update email
-export const sendOrderStatusUpdate = async (orderId, status, userEmail, userName) => {
+
+
+export const sendOrderStatusUpdate = async (
+    orderId,
+    status,
+    userEmail,
+    userName
+) => {
+
     try {
+
         const transporter = createTransporter();
 
-        let statusMessage = '';
-        let statusColor = '#667eea';
+        const baseUrl = (
+            process.env.CUSTOMER_URL ||
+            "http://localhost:5173"
+        ).replace(/\/+$/, "");
 
-        switch (status) {
-            case 'Food Processing':
-                statusMessage = 'Your order is being prepared in the kitchen! 👨‍🍳';
-                statusColor = '#ffa500';
-                break;
-            case 'Out For Delivery':
-                statusMessage = 'Your order is on its way! 🚚';
-                statusColor = '#2196f3';
-                break;
-            case 'Delivered':
-                statusMessage = 'Your order has been delivered! Enjoy your meal! 🎉';
-                statusColor = '#4caf50';
-                break;
-        }
+        const orderCode = String(orderId)
+            .slice(-8)
+            .toUpperCase();
+
+        const trackingUrl =
+            `${baseUrl}/order-tracking/${orderId}`;
+
+        const statusMessages = {
+
+            "Order Placed":
+                "Đơn hàng của bạn đã được tiếp nhận.",
+
+            "Food Processing":
+                "Nhà hàng đang chuẩn bị món ăn cho bạn.",
+
+            "Out for delivery":
+                "Đơn hàng của bạn đang được giao.",
+
+            "Out For Delivery":
+                "Đơn hàng của bạn đang được giao.",
+
+            "Delivered":
+                "Đơn hàng của bạn đã được giao thành công."
+        };
+
+        const statusMessage =
+            statusMessages[status] ||
+            "Trạng thái đơn hàng của bạn đã được cập nhật.";
+
+        const delivered = status === "Delivered";
+
+        const safeName = String(userName || "bạn")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
 
         const mailOptions = {
-            from: process.env.EMAIL_USER,
+
+            from: `"Tomato Food" <${process.env.EMAIL_USER}>`,
+
             to: userEmail,
-            subject: `📦 Order Update - ${status}`,
+
+            subject: delivered
+
+                ? `Tomato Food - Giao hàng thành công #${orderCode}`
+
+                : `Tomato Food - Cập nhật đơn hàng #${orderCode}`,
+
+            text: `Chào ${userName || "bạn"},
+
+${statusMessage}
+
+Mã đơn hàng: #${orderCode}
+
+${delivered
+                    ? "Hãy đánh giá các món ăn trong đơn hàng của bạn."
+                    : "Bạn có thể theo dõi đơn hàng tại đường dẫn bên dưới."}
+
+${trackingUrl}
+
+Cảm ơn bạn đã lựa chọn Tomato Food.`,
+
             html: `
-                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-                    <div style="text-align: center; padding: 20px; background: ${statusColor}; color: white; border-radius: 10px 10px 0 0;">
-                        <h1 style="margin: 0;">Order Status Update</h1>
+
+            <div style="
+                background:#f6f6f6;
+                padding:30px 10px;
+                font-family:Arial,sans-serif;
+            ">
+
+                <div style="
+                    max-width:600px;
+                    margin:auto;
+                    background:white;
+                    border-radius:16px;
+                    overflow:hidden;
+                ">
+
+                    <div style="
+                        background:#ff6347;
+                        color:white;
+                        padding:28px;
+                        text-align:center;
+                    ">
+
+                        <h1 style="margin:0;">
+                            Tomato Food
+                        </h1>
+
+                        <p style="margin-bottom:0;">
+                            Cảm ơn bạn đã lựa chọn chúng tôi
+                        </p>
+
                     </div>
-                    
-                    <div style="padding: 30px 20px; text-align: center;">
-                        <p style="font-size: 16px; color: #333;">Hi <strong>${userName}</strong>,</p>
-                        
-                        <div style="background: #f9f9f9; padding: 30px; border-radius: 8px; margin: 20px 0;">
-                            <h2 style="color: ${statusColor}; font-size: 24px;">${statusMessage}</h2>
-                            <p style="font-size: 14px; color: #666; margin-top: 10px;">Order ID: #${orderId.slice(-8).toUpperCase()}</p>
+
+                    <div style="
+                        padding:30px;
+                        color:#333;
+                        line-height:1.7;
+                    ">
+
+                        <h2>
+                            Xin chào ${safeName}!
+                        </h2>
+
+                        <div style="
+                            background:#fff3ef;
+                            padding:18px;
+                            border-radius:10px;
+                            margin:20px 0;
+                        ">
+
+                            <strong>
+                                Mã đơn hàng: #${orderCode}
+                            </strong>
+
+                            <p style="
+                                color:${delivered ? "#16803c" : "#bf3b22"};
+                                font-size:18px;
+                                font-weight:bold;
+                            ">
+
+                                ${statusMessage}
+
+                            </p>
+
                         </div>
-                        
-                        <a href="http://localhost:5173/myorders" style="background: ${statusColor}; color: white; padding: 12px 30px; text-decoration: none; border-radius: 25px; display: inline-block; margin-top: 20px;">
-                            View Order Details
-                        </a>
+
+                        ${delivered ? `
+
+                            <p>
+                                Chúc bạn có một bữa ăn ngon miệng!
+                            </p>
+
+                            <p>
+                                Hãy dành một chút thời gian
+                                để đánh giá các món ăn bạn vừa nhận.
+                                Ý kiến của bạn sẽ giúp Tomato Food
+                                cải thiện chất lượng dịch vụ.
+                            </p>
+
+                        ` : ""}
+
+                        <div style="
+                            text-align:center;
+                            margin:30px 0;
+                        ">
+
+                            <a
+                                href="${trackingUrl}"
+
+                                style="
+                                    background:#e94c31;
+                                    color:white;
+                                    padding:15px 24px;
+                                    text-decoration:none;
+                                    border-radius:8px;
+                                    font-weight:bold;
+                                    display:inline-block;
+                                "
+                            >
+
+                                ${delivered
+
+                    ? "Xem đơn hàng và đánh giá"
+
+                    : "Theo dõi đơn hàng"}
+
+                            </a>
+
+                        </div>
+
+                        <p>
+                            Trân trọng,<br>
+                            <strong>Tomato Food</strong>
+                        </p>
+
                     </div>
-                    
-                    <div style="text-align: center; padding: 20px; background: #f5f5f5; color: #999; font-size: 12px; border-radius: 0 0 10px 10px;">
-                        <p>Thank you for your order!</p>
+
+                    <div style="
+                        background:#fafafa;
+                        padding:18px;
+                        text-align:center;
+                        color:#777;
+                        font-size:13px;
+                    ">
+
+                        Đây là email tự động từ hệ thống Tomato Food.
+
                     </div>
+
                 </div>
+
+            </div>
             `
         };
 
-        const info = await transporter.sendMail(mailOptions);
-        console.log('Status update email sent:', info.messageId);
-        return { success: true, messageId: info.messageId };
+        const info = await transporter.sendMail(
+            mailOptions
+        );
+
+        console.log(
+            "Gửi email đơn hàng thành công:",
+            info.messageId
+        );
+
+        return {
+            success: true,
+            messageId: info.messageId
+        };
 
     } catch (error) {
-        console.error('Error sending status update email:', error);
-        return { success: false, error: error.message };
+
+        console.error(
+            "Lỗi gửi email đơn hàng:",
+            error.code || error.name
+        );
+
+        return {
+            success: false,
+            error: error.message
+        };
     }
 };

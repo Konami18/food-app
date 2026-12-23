@@ -8,6 +8,8 @@ const orderSchema = new mongoose.Schema({
     status: { type: String, default: "Food Processing" },
     date: { type: Date, default: Date.now() },
     payment: { type: Boolean, default: false },
+    pointsAwarded: { type: Boolean, default: false },
+    pointsEarned: { type: Number, default: 0 },
     statusHistory: [{
         status: { type: String },
         timestamp: { type: Date, default: Date.now },
@@ -22,5 +24,5 @@ const orderSchema = new mongoose.Schema({
 })
 
 
-const orderModel=mongoose.models.order||mongoose.model("order",orderSchema);
+const orderModel = mongoose.models.order || mongoose.model("order", orderSchema);
 export default orderModel;

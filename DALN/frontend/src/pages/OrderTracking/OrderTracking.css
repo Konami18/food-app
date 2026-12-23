@@ -145,9 +145,12 @@
 }
 
 @keyframes pulse-dot {
-    0%, 100% {
+
+    0%,
+    100% {
         box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.7);
     }
+
     50% {
         box-shadow: 0 0 0 10px rgba(255, 107, 107, 0);
     }
@@ -255,5 +258,255 @@
 
     .timeline-item::before {
         left: -22px;
+    }
+}
+
+
+.order-reviews {
+    margin: 30px 0;
+    padding: 25px;
+    background: white;
+    border-radius: 16px;
+    border: 1px solid #f2e4df;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+}
+
+.order-reviews h3 {
+    font-size: 23px;
+    font-weight: 700;
+    color: #252525;
+    margin-bottom: 8px;
+}
+
+.order-review-description {
+    color: #777;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.order-reviews article {
+    border: 1px solid #eeded9;
+    background: #fff;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 15px;
+    overflow-wrap: anywhere;
+    transition: 0.3s;
+}
+
+.order-reviews article:hover {
+    border-color: tomato;
+    box-shadow: 0 3px 12px rgba(255, 99, 71, 0.08);
+}
+
+.order-reviews strong {
+    display: block;
+    color: #333;
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+
+
+.order-reviews form {
+    display: grid;
+    gap: 15px;
+    margin-top: 18px;
+}
+
+.order-reviews label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+}
+
+.order-reviews textarea,
+.order-reviews select,
+.order-reviews input {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+    font-family: inherit;
+    font-size: 14px;
+    transition: 0.2s;
+}
+
+.order-reviews textarea {
+    resize: vertical;
+    min-height: 110px;
+}
+
+.order-reviews textarea:focus,
+.order-reviews select:focus,
+.order-reviews input:focus {
+    outline: none;
+    border-color: tomato;
+    box-shadow: 0 0 0 3px rgba(255, 99, 71, 0.1);
+}
+
+.order-reviews small {
+    color: #777;
+    font-size: 12px;
+}
+
+
+
+.order-reviews input[type="file"] {
+    border: 2px dashed #ffb4a6;
+    background: #fff8f6;
+    padding: 16px;
+    cursor: pointer;
+}
+
+.order-reviews input[type="file"]::file-selector-button {
+    border: none;
+    background: #ffe3dc;
+    color: #b43620;
+    padding: 10px 15px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    margin-right: 12px;
+}
+
+
+.order-reviews button {
+    background: #d94728;
+    color: white;
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    transition: 0.3s;
+}
+
+.order-reviews button:hover {
+    background: #bb361c;
+    transform: translateY(-1px);
+}
+
+.order-reviews button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.order-reviews button[type="button"] {
+    background: #eeeeee;
+    color: #333;
+}
+
+.order-reviews button[type="button"]:hover {
+    background: #dddddd;
+}
+
+
+.order-reviews .review-done {
+    color: #15803d;
+    background: #ecfdf3;
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.order-review-stars {
+    color: #e9a400;
+    font-size: 24px;
+    letter-spacing: 3px;
+    margin: 10px 0;
+}
+
+.order-review-comment {
+    color: #444;
+    line-height: 1.7;
+    font-size: 15px;
+    white-space: pre-wrap;
+}
+
+
+.order-review-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.order-review-gallery img {
+    width: 100px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid #eee;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.order-review-gallery img:hover {
+    transform: scale(1.05);
+}
+
+
+
+.order-admin-reply {
+    margin-top: 16px;
+    background: #fff4ef;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid tomato;
+}
+
+.order-admin-reply strong {
+    color: #bb361c;
+    font-size: 14px;
+    margin-bottom: 6px;
+}
+
+.order-admin-reply p {
+    color: #555;
+    font-size: 14px;
+}
+
+.order-reviews [role="alert"] {
+    color: #af271b;
+    padding: 10px;
+    background: #fff0ee;
+    border-radius: 8px;
+}
+
+
+
+@media (max-width: 600px) {
+
+    .order-reviews {
+        padding: 15px;
+    }
+
+    .order-reviews h3 {
+        font-size: 20px;
+    }
+
+    .order-reviews article {
+        padding: 14px;
+    }
+
+    .order-reviews button {
+        width: 100%;
+    }
+
+    .order-review-gallery img {
+        width: 75px;
+        height: 75px;
     }
 }

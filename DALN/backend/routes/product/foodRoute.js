@@ -1,55 +1,78 @@
-// import express from "express"
-// import { addFood, listFood, removeFood } from "../../controllers/products-management/foodControllers.js"
-// import multer from "multer"
-
-
-// const foodRouter = express.Router();
-
-// // Image Storage Engine
-
-// const storage = multer.diskStorage({
-//     destination: "uploads",
-//     filename: (req, file, cb) => {
-//         return cb(null, `${Date.now()}-${file.originalname}`)
-//     }
-// })
-
-// const upload = multer({ storage: storage })
-
-// foodRouter.post("/add", upload.single("image"), addFood)
-// foodRouter.get("/list", listFood)
-// foodRouter.post("/remove", removeFood);
-
-// export default foodRouter;
-
 import express from "express";
+import multer from "multer";
+
 import {
     addFood,
     listFood,
     removeFood
 } from "../../controllers/products-management/foodControllers.js";
-import multer from "multer";
+
 import authAdmin from "../../middleware/authAdmin.js";
 
 const foodRouter = express.Router();
 
-// Image Storage Engine
-const storage = multer.diskStorage({
-    destination: "uploads",
-    filename: (req, file, cb) => {
-        return cb(null, `${Date.now()}-${file.originalname}`);
+const upload = multer({
+    storage: multer.memoryStorage(),
+
+    limits: {
+        fileSize: 10 * 1024 * 1024,
+        files: 1,
+        fields: 8
+    },
+
+    fileFilter: (req, file, cb) => {
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.mimetype)) {
+            return cb(
+                new Error("Chỉ hỗ trợ ảnh JPG, PNG và WebP")
+            );
+        }
+
+        cb(null, true);
     }
-});
+}).single("image");
 
-const upload = multer({ storage: storage });
+const uploadFoodImage = (req, res, next) => {
+    upload(req, res, (error) => {
+        if (error) {
+            if (
+                error instanceof multer.MulterError &&
+                error.code === "LIMIT_FILE_SIZE"
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Dung lượng ảnh không được vượt quá 10MB"
+                });
+            }
 
-// Chỉ admin mới được thêm món ăn
-foodRouter.post("/add", authAdmin, upload.single("image"), addFood);
+            return res.status(400).json({
+                success: false,
+                message: error.message || "Không thể tải ảnh lên"
+            });
+        }
 
-// Khách hàng và admin đều được xem danh sách món ăn
+        next();
+    });
+};
+
+foodRouter.post(
+    "/add",
+    authAdmin,
+    uploadFoodImage,
+    addFood
+);
+
 foodRouter.get("/list", listFood);
 
-// Chỉ admin mới được xóa món ăn
-foodRouter.post("/remove", authAdmin, removeFood);
+foodRouter.post(
+    "/remove",
+    authAdmin,
+    removeFood
+);
 
 export default foodRouter;

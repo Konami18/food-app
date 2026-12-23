@@ -1,158 +1,240 @@
-import React, { useState, useEffect, useContext } from 'react';
+
+import React, { useContext, useEffect, useState } from 'react';
 import './Rewards.css';
 import { StoreContext } from '../../context/StoreContext';
 import axios from 'axios';
 
 const Rewards = () => {
-    const { url, token } = useContext(StoreContext);
-    const [userPoints, setUserPoints] = useState(0);
+
+    const {
+        url,
+        token,
+        loyaltyPoints,
+        refreshLoyaltyPoints
+    } = useContext(StoreContext);
+
     const [rewardsInfo, setRewardsInfo] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    // Fetch user points and rewards info
+   
     const fetchRewardsData = async () => {
+
         try {
-            const [pointsRes, rewardsRes] = await Promise.all([
-                axios.get(`${url}/api/loyalty/points`, {
+            const response = await axios.post(
+                `${url}/api/loyalty/rewards`,
+                {},
+                {
                     headers: { token }
-                }),
-                axios.get(`${url}/api/loyalty/rewards`)
-            ]);
+                }
+            );
 
-            if (pointsRes.data.success) {
-                setUserPoints(pointsRes.data.points);
+            if (response.data.success) {
+                setRewardsInfo(response.data.rewards || []);
             }
 
-            if (rewardsRes.data.success) {
-                setRewardsInfo(rewardsRes.data.rewards);
-            }
-
-            setLoading(false);
         } catch (error) {
-            console.error("Error fetching rewards data:", error);
+            console.error(
+                "Lỗi tải phần thưởng:",
+                error.response?.data || error.message
+            );
+        } finally {
             setLoading(false);
         }
     };
 
     useEffect(() => {
+
         if (token) {
+            setLoading(true);
             fetchRewardsData();
+            refreshLoyaltyPoints();
         }
+
     }, [token]);
 
-    // Redeem points for discount
+ 
     const handleRedeem = async (pointsRequired, discount) => {
-        if (userPoints < pointsRequired) return;
+
+        if (loyaltyPoints < pointsRequired) {
+            return;
+        }
 
         try {
+
             const response = await axios.post(
                 `${url}/api/loyalty/redeem`,
-                { points: pointsRequired },
-                { headers: { token } }
+                {
+                    points: pointsRequired
+                },
+                {
+                    headers: { token }
+                }
             );
 
             if (response.data.success) {
-                alert(`Successfully redeemed ${pointsRequired} points for $${discount} discount! Promo code: ${response.data.promoCode}`);
-                setUserPoints(response.data.remainingPoints);
+
+                alert(
+                    `Đổi thành công ${pointsRequired} điểm! ` +
+                    `Mã giảm giá: ${response.data.promoCode}`
+                );
+
+                await refreshLoyaltyPoints();
+
             }
+
         } catch (error) {
-            console.error("Redemption error:", error);
-            alert(error.response?.data?.message || "Failed to redeem points");
+
+            console.error("Lỗi đổi điểm:", error);
+
+            alert(
+                error.response?.data?.message ||
+                "Không thể đổi điểm thưởng"
+            );
+
         }
     };
 
     if (!token) {
         return (
-            <div className='rewards-page'>
-                <h2>Vui lòng đăng nhập để xem phần thưởng của bạn</h2>
+            <div className="rewards-page">
+                <h2>Vui lòng đăng nhập để xem phần thưởng</h2>
             </div>
         );
     }
 
     if (loading) {
         return (
-            <div className='rewards-page'>
-                <h2>Loading...</h2>
+            <div className="rewards-page">
+                <h2>Đang tải...</h2>
             </div>
         );
     }
 
     return (
-        <div className='rewards-page'>
+
+        <div className="rewards-page">
+
             <h2>🎁 Phần thưởng khách hàng thân thiết</h2>
 
-            {/* Points Banner */}
-            <div className='points-banner'>
+            {/* Tổng điểm */}
+            <div className="points-banner">
+
                 <h3>Điểm thưởng hiện tại của bạn</h3>
-                <div className='points-value'>{userPoints}</div>
-                <div className='points-equivalent'>
-                    {userPoints >= 100 
-                        ? `Worth $${Math.floor(userPoints / 100) * 5} in rewards!`
-                        : 'Cần tích lũy thêm 100 điểm nữa để mở khóa phần thưởng đầu tiên của bạn!'
+
+                <div className="points-value">
+                    {loyaltyPoints.toLocaleString('vi-VN')}
+                </div>
+
+                <div className="points-equivalent">
+                    {loyaltyPoints >= 100
+                        ? `Bạn đã tích lũy ${loyaltyPoints} điểm thưởng!`
+                        : `Bạn cần thêm ${100 - loyaltyPoints} điểm để đạt mốc thưởng đầu tiên.`
                     }
                 </div>
+
             </div>
 
-            {/* How it Works */}
-            <div className='how-it-works'>
+            {/* Cách tích điểm */}
+            <div className="how-it-works">
+
                 <h3>Cách thức hoạt động</h3>
+
                 <ul>
-                    <li>Nhận 1 điểm cho mỗi 1000đ bạn chi tiêu</li>
-                    <li>Điểm thưởng sẽ được tự động cộng sau khi thanh toán đơn hàng thành công</li>
-                    <li>Đổi điểm thưởng để nhận mã giảm giá sử dụng cho các đơn hàng trong tương lai</li>
-                    <li>Mã giảm giá có hiệu lực trong 30 ngày</li>
-                    <li>Điểm thưởng không bao giờ hết hạn - tích lũy để nhận phần thưởng lớn hơn!</li>
+                    <li>Nhận 1 điểm cho mỗi 1.000đ chi tiêu hợp lệ.</li>
+                    <li>Điểm chỉ được cộng sau khi Admin xác nhận đơn hàng đã giao thành công.</li>
+                    <li>Mỗi đơn hàng chỉ được cộng điểm một lần.</li>
+                    <li>Đổi điểm thưởng để nhận mã giảm giá.</li>
+                    <li>Mã giảm giá có hiệu lực trong 30 ngày (theo cấu hình hệ thống).</li>
                 </ul>
+
             </div>
 
-            {/* Rewards Grid */}
-            <div className='rewards-grid'>
+            {/* Danh sách phần thưởng */}
+            <div className="rewards-grid">
+
                 {rewardsInfo.map((reward) => {
-                    const isAvailable = userPoints >= reward.pointsRequired;
-                    const progress = Math.min((userPoints / reward.pointsRequired) * 100, 100);
+
+                    const isAvailable =
+                        loyaltyPoints >= reward.pointsRequired;
+
+                    const progress = Math.min(
+                        (loyaltyPoints / reward.pointsRequired) * 100,
+                        100
+                    );
 
                     return (
-                        <div 
-                            key={reward.pointsRequired} 
-                            className={`reward-card ${isAvailable ? 'available' : 'unavailable'}`}
+
+                        <div
+                            key={reward.pointsRequired}
+                            className={`reward-card ${isAvailable ? 'available' : 'unavailable'
+                                }`}
                         >
-                            {!isAvailable && <div className='lock-icon'>🔒</div>}
-                            
-                            <div className='reward-points'>{reward.pointsRequired}</div>
-                            <div className='reward-points-label'>POINTS</div>
-                            
-                            <div className='reward-discount'>${reward.discount}</div>
-                            
-                            <div className={`reward-status ${isAvailable ? 'available' : 'locked'}`}>
+
+                            {!isAvailable && (
+                                <div className="lock-icon">🔒</div>
+                            )}
+
+                            <div className="reward-points">
+                                {reward.pointsRequired}
+                            </div>
+
+                            <div className="reward-points-label">
+                                POINTS
+                            </div>
+
+                            <div className="reward-discount">
+                                ${reward.discount}
+                            </div>
+
+                            <div className={`reward-status ${isAvailable ? 'available' : 'locked'
+                                }`}>
                                 {isAvailable ? '✓ Available' : 'Locked'}
                             </div>
 
                             {!isAvailable && (
-                                <div className='progress-indicator'>
-                                    <div className='progress-bar'>
-                                        <div 
-                                            className='progress-fill' 
-                                            style={{ width: `${progress}%` }}
-                                        ></div>
+
+                                <div className="progress-indicator">
+
+                                    <div className="progress-bar">
+
+                                        <div
+                                            className="progress-fill"
+                                            style={{
+                                                width: `${progress}%`
+                                            }}
+                                        />
+
                                     </div>
-                                    <div className='progress-text'>
-                                        {reward.pointsRequired - userPoints} points to go
+
+                                    <div className="progress-text">
+                                        Còn {reward.pointsRequired - loyaltyPoints} điểm
                                     </div>
+
                                 </div>
+
                             )}
 
-                            <button 
-                                className='redeem-btn'
-                                onClick={() => handleRedeem(reward.pointsRequired, reward.discount)}
+                            <button
+                                className="redeem-btn"
+                                onClick={() => handleRedeem(
+                                    reward.pointsRequired,
+                                    reward.discount
+                                )}
                                 disabled={!isAvailable}
                             >
                                 {isAvailable ? 'Redeem Now' : 'Not Yet'}
                             </button>
+
                         </div>
+
                     );
+
                 })}
+
             </div>
+
         </div>
+
     );
 };
 
