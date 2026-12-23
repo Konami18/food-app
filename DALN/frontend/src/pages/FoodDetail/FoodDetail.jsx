@@ -67,7 +67,7 @@ const FoodDetail = ({ setShowLogin }) => {
                                 className='add-to-cart-btn' 
                                 onClick={() => addToCart(id)}
                             >
-                                Add to Cart
+                                Thêm vào giỏ hàng
                             </button>
                         ) : (
                             <div className='food-detail-counter'>

@@ -1,3 +1,4 @@
+import customerAdminRouter from "./customerAdminRoute.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 
@@ -96,5 +97,7 @@ userRouter.use(
     authMiddleware,
     profileRouter
 );
+
+userRouter.use("/customers", customerAdminRouter);
 
 export default userRouter;
