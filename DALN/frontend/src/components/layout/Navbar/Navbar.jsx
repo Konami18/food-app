@@ -1,222 +1,114 @@
 import React, {
     useContext,
-    useState,
-    useEffect
+    useState
 } from "react";
-
-import "./Navbar.css";
-
-import { assets } from "../../../assets/assets";
 
 import {
     Link,
-    useNavigate
+    useNavigate,
+    useLocation
 } from "react-router-dom";
-
-import { StoreContext } from "../../../context/StoreContext";
-
-import axios from "axios";
-
-import LanguageSwitcher from "../LanguageSwitcher/LanguageSwitcher";
 
 import { useTranslation } from "react-i18next";
 
+import { StoreContext } from "../../../context/StoreContext";
+import { assets } from "../../../assets/assets";
+
+import {
+    focusSearch
+} from "../../common/SearchFilter/SearchFilter";
+
+import LanguageSwitcher from "../LanguageSwitcher/LanguageSwitcher";
+import CustomerAccount from "./CustomerAccount";
+
+import "./Navbar.css";
+
 const Navbar = ({ setShowLogin }) => {
-
-    const [menu, setMenu] = useState("home");
-
-    const [userPoints, setUserPoints] = useState(0);
+    const {
+        token,
+        setToken,
+        getTotalCartAmount,
+        loyaltyPoints,
+        url
+    } = useContext(StoreContext);
 
     const { t } = useTranslation();
 
-    const {
-
-        getTotalCartAmount,
-
-        token,
-
-        setToken,
-
-        url
-
-    } = useContext(StoreContext);
-
     const navigate = useNavigate();
+    const location = useLocation();
+
+    const [menu, setMenu] = useState("home");
 
     const logout = () => {
-
         localStorage.removeItem("token");
 
         setToken("");
 
-        setUserPoints(0);
-
         navigate("/");
     };
 
+    const handleSearchClick = () => {
+        setMenu("menu");
 
-
-    useEffect(() => {
-
-        const fetchUserPoints = async () => {
-
-            if (!token) {
-
-                setUserPoints(0);
-
-                return;
-            }
-
-            try {
-
-                const response = await axios.post(
-
-                    `${url}/api/loyalty/points`,
-
-                    {},
-
-                    {
-                        headers: {
-                            token: token
-                        }
-                    }
-                );
-
-                if (response.data.success) {
-
-                    const points =
-
-                        response.data.points ??
-
-                        response.data.loyaltyPoints ??
-
-                        response.data.data?.points ??
-
-                        response.data.data?.loyaltyPoints ??
-
-                        0;
-
-                    setUserPoints(
-                        Number(points) || 0
-                    );
-                }
-
-            } catch (error) {
-
-                
-
-                if (
-
-                    error.response?.status === 401 &&
-
-                    localStorage.getItem("token") === token
-
-                ) {
-
-                    localStorage.removeItem("token");
-
-                    setToken("");
-
-                    return;
-                }
-
-                console.error(
-
-                    "Lỗi khi lấy điểm thưởng:",
-
-                    error.response?.data || error.message
-                );
-            }
-        };
-
-        fetchUserPoints();
-
-    }, [token, url, setToken]);
+        if (location.pathname === "/") {
+            focusSearch();
+        } else {
+            navigate("/#tim-mon");
+        }
+    };
 
     return (
-
         <div className="navbar">
 
-            {/* LOGO */}
-
-            <Link to="/">
-
+            <Link
+                to="/"
+                onClick={() => setMenu("home")}
+            >
                 <img
-
-                    src={assets.logo}
-
-                    alt="Tomato Food"
-
                     className="logo"
-
+                    src={assets.logo}
+                    alt="Tomato Food"
                 />
-
             </Link>
-
-            {/* MENU */}
 
             <ul className="navbar-menu">
 
                 <Link
-
                     to="/"
-
                     onClick={() => setMenu("home")}
-
                     className={
-                        menu === "home"
-                            ? "active"
-                            : ""
+                        menu === "home" ? "active" : ""
                     }
-
                 >
                     {t("nav.home")}
                 </Link>
 
                 <a
-
                     href="#explore-menu"
-
                     onClick={() => setMenu("menu")}
-
                     className={
-                        menu === "menu"
-                            ? "active"
-                            : ""
+                        menu === "menu" ? "active" : ""
                     }
-
                 >
                     {t("nav.menu")}
                 </a>
 
                 <a
-
                     href="#app-download"
-
                     onClick={() => setMenu("mobile-app")}
-
                     className={
-                        menu === "mobile-app"
-                            ? "active"
-                            : ""
+                        menu === "mobile-app" ? "active" : ""
                     }
-
                 >
                     {t("nav.mobile_app")}
                 </a>
 
                 <a
-
                     href="#footer"
-
                     onClick={() => setMenu("contact-us")}
-
                     className={
-                        menu === "contact-us"
-                            ? "active"
-                            : ""
+                        menu === "contact-us" ? "active" : ""
                     }
-
                 >
                     {t("nav.contact")}
                 </a>
@@ -225,18 +117,20 @@ const Navbar = ({ setShowLogin }) => {
 
             <div className="navbar-right">
 
-                {/* ĐỔI NGÔN NGỮ */}
-
                 <LanguageSwitcher />
 
-                {/* TÌM KIẾM */}
-
-                <img
-                    src={assets.search_icon}
-                    alt=""
-                />
-
-                {/* GIỎ HÀNG */}
+                <button
+                    type="button"
+                    className="tf-find"
+                    aria-label="Tới thanh tìm kiếm"
+                    title="Tìm kiếm món ăn"
+                    onClick={handleSearchClick}
+                >
+                    <img
+                        src={assets.search_icon}
+                        alt=""
+                    />
+                </button>
 
                 <div className="navbar-search-icon">
 
@@ -244,238 +138,111 @@ const Navbar = ({ setShowLogin }) => {
 
                         <img
                             src={assets.basket_icon}
-                            alt=""
+                            alt="Giỏ hàng"
                         />
 
                     </Link>
 
-                    <div
-
-                        className={
-                            getTotalCartAmount() === 0
-                                ? ""
-                                : "dot"
-                        }
-
-                    ></div>
+                    {getTotalCartAmount() > 0 && (
+                        <div className="dot"></div>
+                    )}
 
                 </div>
 
-                {/* YÊU THÍCH VÀ ĐIỂM THƯỞNG */}
-
                 {token && (
-
                     <>
 
                         <Link
-
                             to="/favorites"
-
+                            aria-label="Món ăn yêu thích"
                             style={{
-                                fontSize: "24px",
-                                marginLeft: "15px",
-                                cursor: "pointer"
+                                display: "flex",
+                                alignItems: "center",
+                                color: "#ff6347"
                             }}
-
                         >
-                            ❤️
+
+                            <svg
+                                width="26"
+                                height="26"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z" />
+                            </svg>
+
                         </Link>
 
                         <Link
-
                             to="/rewards"
-
                             style={{
-                                fontSize: "16px",
-                                marginLeft: "15px",
-                                cursor: "pointer",
-                                fontWeight: "bold",
-                                color: "#764ba2"
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "7px",
+                                fontSize: "14px",
+                                fontWeight: "600",
+                                color: "#e34c2e",
+                                whiteSpace: "nowrap"
                             }}
-
                         >
-                            🎁 {userPoints} điểm
+
+                            <svg
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <rect
+                                    x="3"
+                                    y="8"
+                                    width="18"
+                                    height="13"
+                                    rx="2"
+                                />
+
+                                <path d="M12 8v13M3 13h18" />
+
+                                <path d="M12 8C7 8 5 6 6 4c1-3 6 0 6 4z" />
+
+                                <path d="M12 8c5 0 7-2 6-4-1-3-6 0-6 4z" />
+                            </svg>
+
+                            {loyaltyPoints} điểm
+
                         </Link>
 
                     </>
-
                 )}
-
-                {/* ĐĂNG NHẬP */}
 
                 {!token ? (
 
                     <button
+                        type="button"
                         onClick={() => setShowLogin(true)}
                     >
-
                         {t("nav.sign_in")}
-
                     </button>
 
                 ) : (
 
-                    <div className="navbar-profile">
-
-                        <button
-
-                            type="button"
-
-                            className="pw-account"
-
-                            aria-label="Tài khoản khách hàng"
-
-                            onClick={(e) =>
-                                e.currentTarget.focus()
-                            }
-
-                        >
-
-                            <img
-                                src={assets.profile_icon}
-                                alt=""
-                            />
-
-                        </button>
-
-                        <ul className="nav-profile-dropdown">
-
-                            {/* ĐƠN HÀNG */}
-
-                            <li
-                                onClick={() =>
-                                    navigate("/myorders")
-                                }
-                            >
-
-                                <img
-                                    src={assets.bag_icon}
-                                    alt=""
-                                />
-
-                                <p>
-                                    {t("nav.orders")}
-                                </p>
-
-                            </li>
-
-                            <hr />
-
-                            {/* YÊU THÍCH */}
-
-                            <li
-                                onClick={() =>
-                                    navigate("/favorites")
-                                }
-                            >
-
-                                <span
-                                    style={{ fontSize: "18px" }}
-                                >
-                                    ❤️
-                                </span>
-
-                                <p>
-                                    {t("nav.favorites")}
-                                </p>
-
-                            </li>
-
-                            <hr />
-
-                            {/* ĐỊA CHỈ */}
-
-                            <li
-                                onClick={() =>
-                                    navigate("/addresses")
-                                }
-                            >
-
-                                <span
-                                    style={{ fontSize: "18px" }}
-                                >
-                                    📍
-                                </span>
-
-                                <p>
-                                    {t("nav.addresses")}
-                                </p>
-
-                            </li>
-
-                            <hr />
-
-                            {/* ĐIỂM THƯỞNG */}
-
-                            <li
-                                onClick={() =>
-                                    navigate("/rewards")
-                                }
-                            >
-
-                                <span
-                                    style={{ fontSize: "18px" }}
-                                >
-                                    🎁
-                                </span>
-
-                                <p>
-                                    {t("nav.rewards")}
-                                    {" "}({userPoints} pts)
-                                </p>
-
-                            </li>
-
-                            <hr />
-
-                            {/* ĐỔI MẬT KHẨU */}
-
-                            <li>
-
-                                <button
-
-                                    type="button"
-
-                                    className="pw-menu"
-
-                                    onClick={() =>
-                                        setShowLogin("change")
-                                    }
-
-                                >
-
-                                    <span
-                                        style={{ fontSize: "18px" }}
-                                    >
-                                        🔑
-                                    </span>
-
-                                    Đổi mật khẩu
-
-                                </button>
-
-                            </li>
-
-                            <hr />
-
-                            {/* ĐĂNG XUẤT */}
-
-                            <li onClick={logout}>
-
-                                <img
-                                    src={assets.logout_icon}
-                                    alt=""
-                                />
-
-                                <p>
-                                    {t("nav.logout")}
-                                </p>
-
-                            </li>
-
-                        </ul>
-
-                    </div>
+                    <CustomerAccount
+                        key={token}
+                        token={token}
+                        url={url}
+                        points={loyaltyPoints}
+                        logout={logout}
+                        changePassword={() =>
+                            setShowLogin("change")
+                        }
+                    />
 
                 )}
 

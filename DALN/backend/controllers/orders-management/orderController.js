@@ -8,9 +8,7 @@ import {
     sendOrderStatusUpdate
 } from "../../config/emailService.js";
 
-// ==========================================
-// KHÁCH HÀNG ĐẶT HÀNG
-// ==========================================
+
 const placeOrder = async (req, res) => {
     try {
         const { items, amount, address } = req.body;
@@ -56,9 +54,9 @@ const placeOrder = async (req, res) => {
             { cartData: {} }
         );
 
-        // Tạo mã QR thanh toán
+        
         const accountNumber =
-            process.env.BANK_ACCOUNT_NUMBER || "0123456789";
+            process.env.BANK_ACCOUNT_NUMBER || "13888886868888";
 
         const accountName =
             process.env.BANK_ACCOUNT_NAME || "PHAM VAN DUY";
@@ -68,7 +66,7 @@ const placeOrder = async (req, res) => {
         const amountVND = Math.round(Number(amount) * 1000);
 
         const description =
-            `DALN${newOrder._id.toString().slice(-6)}`;
+            `KNM${newOrder._id.toString().slice(-6)}`;
 
         const qrContent =
             `2|99|${accountNumber}|${accountName}|${amountVND}|${description}|${bankCode}`;

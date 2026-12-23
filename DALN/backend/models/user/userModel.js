@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 
 const addressSchema = new mongoose.Schema({
-
     label: {
         type: String,
         required: true,
@@ -67,7 +66,8 @@ const userSchema = new mongoose.Schema({
 
     name: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
 
     email: {
@@ -81,29 +81,31 @@ const userSchema = new mongoose.Schema({
         required: true
     },
 
-    // Phiên bản đăng nhập
+    phone: {
+        type: String,
+        default: "",
+        trim: true,
+        select: false
+    },
+
+    avatar: {
+        type: String,
+        default: "",
+        select: false
+    },
 
     tokenVersion: {
         type: Number,
         default: 0
     },
 
-    // Thông tin xác thực OTP
-
     passwordReset: {
-
         type: new mongoose.Schema({
-
             hash: String,
-
             purpose: String,
-
             sentAt: Date,
-
             expiresAt: Date,
-
             attempts: Number
-
         }, {
             _id: false
         }),
@@ -133,10 +135,8 @@ const userSchema = new mongoose.Schema({
     }
 
 }, {
-
     minimize: false,
     timestamps: true
-
 });
 
 const userModel =

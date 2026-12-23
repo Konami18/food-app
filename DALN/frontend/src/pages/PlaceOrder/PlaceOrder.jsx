@@ -1,560 +1,813 @@
-
 import React, {
-  useContext,
-  useEffect,
-  useState,
-  useRef,
-  useCallback
-} from 'react';
+    useContext,
+    useEffect,
+    useState,
+    useRef
+} from "react";
 
-import './PlaceOrder.css';
-import { StoreContext } from '../../context/StoreContext';
-import axios from 'axios';
-import { useNavigate, useLocation } from 'react-router-dom';
-import QRPayment from '../../components/common/QRPayment/QRPayment';
+import {
+    useLocation,
+    useNavigate,
+    Link
+} from "react-router-dom";
+
+import { toast } from "react-toastify";
+import axios from "axios";
+
+import { StoreContext } from "../../context/StoreContext";
+
+import "./PlaceOrder.css";
+
+const formatMoney = (amount) => {
+    return `${Math.round(
+        Number(amount || 0) * 1000
+    ).toLocaleString("vi-VN")} ₫`;
+};
+
+const addressFields = {
+    label: "Tên địa chỉ",
+    firstName: "Họ",
+    lastName: "Tên",
+    phone: "Số điện thoại",
+    street: "Số nhà, đường, phường/xã",
+    city: "Tỉnh/Thành phố",
+    state: "Quận/Huyện (tùy chọn)",
+    zipcode: "Mã bưu điện (tùy chọn)",
+    country: "Quốc gia"
+};
 
 const PlaceOrder = () => {
-  const {
-    getTotalCartAmount,
-    token,
-    food_list,
-    cartItems,
-    url
-  } = useContext(StoreContext);
+    const {
+        url,
+        token,
+        food_list,
+        cartItems,
+        setCartItems,
+        getTotalCartAmount
+    } = useContext(StoreContext);
 
-  const navigate = useNavigate();
-  const location = useLocation();
+    const { state } = useLocation();
 
-  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
-  const submittingRef = useRef(false);
+    const navigate = useNavigate();
 
-  const [savedAddresses, setSavedAddresses] = useState([]);
-  const [selectedAddressId, setSelectedAddressId] = useState('');
-  const [useNewAddress, setUseNewAddress] = useState(false);
-  const [loadingAddresses, setLoadingAddresses] = useState(true);
+    const [addresses, setAddresses] = useState(null);
 
-  const [showQRPayment, setShowQRPayment] = useState(false);
-  const [paymentData, setPaymentData] = useState(null);
+    const [selectedId, setSelectedId] = useState("");
 
-  const [email, setEmail] = useState('');
+    const [editing, setEditing] = useState(false);
 
-  const [data, setData] = useState({
-    firstName: '',
-    lastName: '',
-    street: '',
-    city: '',
-    state: '',
-    zipcode: '',
-    country: '',
-    phone: ''
-  });
+    const [profile, setProfile] = useState({});
 
-  const discount = Number(location.state?.discount) || 0;
+    const [payment, setPayment] = useState(null);
 
-  const subtotal = Number(
-    location.state?.subtotal ?? getTotalCartAmount()
-  );
+    const [busy, setBusy] = useState(false);
 
-  const delivery = subtotal > 0 ? 10 : 0;
+    const [error, setError] = useState("");
 
-  const finalTotal = Math.max(
-    0,
-    subtotal + delivery - discount
-  );
+    const [retry, setRetry] = useState(0);
 
-  const fetchSavedAddresses = useCallback(async () => {
-    if (!token) return;
+    const lock = useRef(false);
 
-    try {
-      setLoadingAddresses(true);
+    const subtotal = getTotalCartAmount();
 
-      const response = await axios.post(
-        `${url}/api/address/list`,
-        {},
-        {
-          headers: { token }
-        }
-      );
+    const discount =
+        state?.subtotal === subtotal
+            ? Number(state.discount || 0)
+            : 0;
 
-      if (response.data.success) {
-        const addresses = response.data.data || [];
+    const deliveryFee =
+        subtotal > 0 ? 10 : 0;
 
-        setSavedAddresses(addresses);
+    const total =
+        subtotal + deliveryFee - discount;
 
-        if (addresses.length > 0) {
-          const defaultAddress =
-            addresses.find(addr => addr.isDefault) ||
-            addresses[0];
+    const items = food_list
+        .filter(food => cartItems[food._id] > 0)
+        .map(food => ({
+            _id: food._id,
+            quantity: Number(cartItems[food._id])
+        }));
 
-          setSelectedAddressId(defaultAddress._id);
-          setUseNewAddress(false);
-          setData({
-            firstName: defaultAddress.firstName || '',
-            lastName: defaultAddress.lastName || '',
-            street: defaultAddress.street || '',
-            city: defaultAddress.city || '',
-            state: defaultAddress.state || '',
-            zipcode: defaultAddress.zipcode || '',
-            country: defaultAddress.country || '',
-            phone: defaultAddress.phone || ''
-          });
-        } else {
-          setUseNewAddress(true);
-        }
-      }
-    } catch (error) {
-      console.error(
-        'Lỗi tải địa chỉ:',
-        error.response?.data || error.message
-      );
-
-      setUseNewAddress(true);
-    } finally {
-      setLoadingAddresses(false);
-    }
-  }, [url, token]);
-
-  useEffect(() => {
-    fetchSavedAddresses();
-  }, [fetchSavedAddresses]);
-
-  const handleAddressSelect = (addressId) => {
-    const address = savedAddresses.find(
-      addr => addr._id === addressId
-    );
-
-    if (!address) return;
-
-    setSelectedAddressId(addressId);
-    setUseNewAddress(false);
-
-    setData({
-      firstName: address.firstName || '',
-      lastName: address.lastName || '',
-      street: address.street || '',
-      city: address.city || '',
-      state: address.state || '',
-      zipcode: address.zipcode || '',
-      country: address.country || '',
-      phone: address.phone || ''
-    });
-  };
-
-  const handleNewAddress = () => {
-    setUseNewAddress(true);
-    setSelectedAddressId('');
-
-    setData({
-      firstName: '',
-      lastName: '',
-      street: '',
-      city: '',
-      state: '',
-      zipcode: '',
-      country: '',
-      phone: ''
-    });
-  };
-
-  const handleSavedAddress = () => {
-    if (savedAddresses.length === 0) return;
-
-    const defaultAddress =
-      savedAddresses.find(addr => addr.isDefault) ||
-      savedAddresses[0];
-
-    handleAddressSelect(defaultAddress._id);
-  };
-
-  const onChangeHandler = (event) => {
-    const { name, value } = event.target;
-
-    setData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  const placeOrder = async (event) => {
-    event.preventDefault();
-
-    if (submittingRef.current) return;
-
-    if (!token) {
-      navigate('/cart');
-      return;
-    }
-
-    if (showQRPayment || paymentData) return;
-
-    if (!email.trim()) {
-      alert('Vui lòng nhập email!');
-      return;
-    }
-
-    if (!selectedAddressId && !useNewAddress) {
-      alert('Vui lòng chọn địa chỉ giao hàng!');
-      return;
-    }
-
-    if (
-      useNewAddress &&
-      (
-        !data.firstName.trim() ||
-        !data.lastName.trim() ||
-        !data.street.trim() ||
-        !data.city.trim() ||
-        !data.phone.trim()
-      )
-    ) {
-      alert('Vui lòng nhập đầy đủ thông tin địa chỉ giao hàng!');
-      return;
-    }
-
-    if (finalTotal <= 0) {
-      alert('Tổng tiền đơn hàng không hợp lệ!');
-      return;
-    }
-
-    submittingRef.current = true;
-    setIsPlacingOrder(true);
-
-    try {
-      const orderItems = [];
-
-      food_list.forEach(item => {
-        const quantity = Number(cartItems[item._id]) || 0;
-
-        if (quantity > 0) {
-          orderItems.push({
-            ...item,
-            quantity
-          });
-        }
-      });
-
-      if (orderItems.length === 0) {
-        alert('Giỏ hàng đang trống!');
-        return;
-      }
-
-      const orderData = {
-        address: {
-          ...data,
-          email: email.trim()
-        },
-        items: orderItems,
-        amount: finalTotal
-      };
-
-      const response = await axios.post(
-        `${url}/api/order/place`,
-        orderData,
-        {
-          headers: { token }
-        }
-      );
-
-      if (!response.data.success) {
-        alert(
-          response.data.message ||
-          'Đặt hàng thất bại!'
+    const post = async (path, body) => {
+        const response = await axios.post(
+            `${url}/api/${path}`,
+            body,
+            {
+                headers: { token }
+            }
         );
-        return;
-      }
 
-      const paymentInfo = response.data.paymentInfo;
+        return response.data;
+    };
 
-      if (
-        !response.data.orderId ||
-        !response.data.qrCode ||
-        !paymentInfo
-      ) {
-        alert('Không nhận được thông tin thanh toán từ máy chủ!');
-        return;
-      }
+    useEffect(() => {
+        if (!token) return;
 
-      setPaymentData({
-        qrCode: response.data.qrCode,
-        paymentInfo,
-        orderId: response.data.orderId
-      });
+        let active = true;
 
-      setShowQRPayment(true);
+        setError("");
 
-    } catch (error) {
-      console.error('Lỗi đặt hàng:', error);
+        const fetchAddresses = async () => {
+            try {
+                const response = await axios.post(
+                    `${url}/api/address/list`,
+                    {},
+                    {
+                        headers: { token }
+                    }
+                );
 
-      alert(
-        error.response?.data?.message ||
-        'Không thể tạo đơn hàng. Vui lòng thử lại!'
-      );
+                if (!active) return;
 
-    } finally {
-      submittingRef.current = false;
-      setIsPlacingOrder(false);
-    }
-  };
+                if (!response.data.success) {
+                    throw new Error();
+                }
 
-  useEffect(() => {
+                const savedAddresses =
+                    response.data.data || [];
+
+                setAddresses(savedAddresses);
+
+                const defaultAddress =
+                    savedAddresses.find(
+                        address => address.isDefault
+                    ) || savedAddresses[0];
+
+                setSelectedId(
+                    defaultAddress?._id || ""
+                );
+
+                setEditing(
+                    savedAddresses.length === 0
+                );
+
+            } catch (error) {
+                if (active) {
+                    setError(
+                        "Không thể tải sổ địa chỉ giao hàng"
+                    );
+                }
+            }
+        };
+
+        const fetchProfile = async () => {
+            try {
+                const response = await axios.get(
+                    `${url}/api/user/profile`,
+                    {
+                        headers: { token }
+                    }
+                );
+
+                if (active && response.data.success) {
+                    setProfile(response.data.data);
+                }
+
+            } catch (error) {
+                console.error("Không tải được hồ sơ");
+            }
+        };
+
+        fetchAddresses();
+        fetchProfile();
+
+        return () => {
+            active = false;
+        };
+
+    }, [url, token, retry]);
+
+    const run = async (callback) => {
+        if (lock.current) return;
+
+        lock.current = true;
+        setBusy(true);
+
+        try {
+            await callback();
+
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message ||
+                error.message ||
+                "Có lỗi xảy ra"
+            );
+        } finally {
+            lock.current = false;
+            setBusy(false);
+        }
+    };
+
+    const saveAddress = (event) => {
+        event.preventDefault();
+
+        const address = Object.fromEntries(
+            new FormData(event.currentTarget)
+        );
+
+        address.isDefault =
+            address.isDefault === "on";
+
+        for (const key of Object.keys(addressFields)) {
+            address[key] = address[key].trim();
+
+            if (
+                !address[key] &&
+                !["state", "zipcode"].includes(key)
+            ) {
+                toast.error(
+                    `Vui lòng nhập ${addressFields[key]}`
+                );
+
+                return;
+            }
+        }
+
+        address.phone =
+            address.phone.replace(/[\s.-]/g, "");
+
+        if (!/^(0|\+84)\d{9,10}$/.test(address.phone)) {
+            toast.error("Số điện thoại không hợp lệ");
+            return;
+        }
+
+        run(async () => {
+            const response = await post(
+                "address/add",
+                { address }
+            );
+
+            if (!response.success) {
+                throw new Error(
+                    response.message ||
+                    "Không thể lưu địa chỉ"
+                );
+            }
+
+            const updatedAddresses = response.data;
+
+            setAddresses(updatedAddresses);
+
+            setSelectedId(
+                updatedAddresses.at(-1)._id
+            );
+
+            setEditing(false);
+
+            toast.success(
+                "Đã lưu và chọn địa chỉ giao hàng mới"
+            );
+        });
+    };
+
+    const placeOrder = () => {
+        if (!selectedId) {
+            toast.error(
+                "Vui lòng chọn địa chỉ giao hàng"
+            );
+
+            return;
+        }
+
+        if (items.length === 0) {
+            toast.error("Giỏ hàng đang trống");
+            return;
+        }
+
+        run(async () => {
+            const response = await post(
+                "order/place",
+                {
+                    items,
+                    addressId: selectedId,
+                    amount: total,
+
+                    promoCode: discount
+                        ? state?.promoCode
+                        : ""
+                }
+            );
+
+            if (!response.success) {
+                throw new Error(
+                    response.message ||
+                    "Không thể tạo đơn hàng"
+                );
+            }
+
+            setPayment(response);
+        });
+    };
+
+    const verifyPayment = (action) => {
+        if (!payment) return;
+
+        run(async () => {
+            const response = await post(
+                "order/verify",
+                {
+                    orderId: payment.orderId,
+                    action
+                }
+            );
+
+            if (response.cancelled) {
+                setPayment(null);
+
+                toast.info(
+                    "Đã hủy đơn hàng. Giỏ hàng được giữ nguyên."
+                );
+
+                return;
+            }
+
+            if (!response.success) {
+                toast.info(
+                    response.message ||
+                    "Đang chờ xác nhận thanh toán"
+                );
+
+                return;
+            }
+
+            setCartItems(response.cartData || {});
+
+            navigate("/myorders", {
+                replace: true,
+                state: {
+                    paid: true
+                }
+            });
+
+            toast.success(
+                "Thanh toán thành công!"
+            );
+        });
+    };
+
+    useEffect(() => {
+        if (!payment || payment.demo || !token) {
+            return;
+        }
+
+        let active = true;
+
+        const timer = setInterval(async () => {
+            if (lock.current) return;
+
+            try {
+                const response = await axios.post(
+                    `${url}/api/order/verify`,
+                    {
+                        orderId: payment.orderId,
+                        action: "check"
+                    },
+                    {
+                        headers: { token }
+                    }
+                );
+
+                if (
+                    active &&
+                    !lock.current &&
+                    response.data.success
+                ) {
+                    clearInterval(timer);
+
+                    setCartItems(
+                        response.data.cartData || {}
+                    );
+
+                    navigate("/myorders", {
+                        replace: true,
+                        state: { paid: true }
+                    });
+
+                    toast.success(
+                        "Đơn hàng đã được xác nhận thanh toán!"
+                    );
+                }
+
+            } catch (error) {
+                if (
+                    error.response?.status === 401 ||
+                    error.response?.status === 400
+                ) {
+                    clearInterval(timer);
+                }
+            }
+        }, 5000);
+
+        return () => {
+            active = false;
+            clearInterval(timer);
+        };
+
+    }, [
+        payment,
+        token,
+        url,
+        navigate,
+        setCartItems
+    ]);
+
     if (!token) {
-      navigate('/cart');
-      return;
+        return (
+            <div className="tf-pay">
+                <h2>Vui lòng đăng nhập</h2>
+
+                <p>
+                    Bạn cần đăng nhập để tiến hành đặt hàng.
+                </p>
+
+                <Link to="/cart">
+                    Quay lại giỏ hàng
+                </Link>
+            </div>
+        );
     }
 
-    if (getTotalCartAmount() === 0) {
-      navigate('/cart');
-    }
-  }, [token, navigate, getTotalCartAmount]);
+    if (payment) {
+        return (
+            <section className="tf-pay">
 
-  return (
-    <form onSubmit={placeOrder} className="place-order">
+                <h2>
+                    {payment.demo
+                        ? "Thanh toán"
+                        : "Thanh toán chuyển khoản"}
+                </h2>
 
-      <div className="place-order-left">
+                <h3>
+                    {formatMoney(payment.amount)}
+                </h3>
 
-        <p className="title">
-          Thông tin giao hàng
-        </p>
+                {payment.demo ? (
+                    <>
+                        <img
+                            width="200"
+                            src={payment.qrCode}
+                            alt="Mã QR mô phỏng"
+                        />
 
-        {loadingAddresses ? (
-          <p>Đang tải địa chỉ đã lưu...</p>
-        ) : (
-          <>
-            {/* DANH SÁCH ĐỊA CHỈ */}
-            {savedAddresses.length > 0 && !useNewAddress && (
-              <div className="saved-address-section">
+                        <p>
+                            Quét mã QR để thanh toán đơn hàng.
+                        </p>
+                    </>
+                ) : (
+                    <>
 
-                <label>
-                  📍 Chọn địa chỉ giao hàng:
-                </label>
+                        <div className="tf-bank">
 
-                <select
-                  value={selectedAddressId}
-                  onChange={(e) =>
-                    handleAddressSelect(e.target.value)
-                  }
+                            <p>
+                                Ngân hàng
+                                <b>{payment.bank}</b>
+                            </p>
+
+                            <p>
+                                Số tài khoản
+                                <b>{payment.accountNumber}</b>
+                            </p>
+
+                            <p>
+                                Chủ tài khoản
+                                <b>{payment.accountName}</b>
+                            </p>
+
+                        </div>
+
+                        <p>
+                            Hệ thống sẽ tự kiểm tra trạng thái
+                            thanh toán mỗi 5 giây.
+                        </p>
+
+                    </>
+                )}
+
+                <p>
+                    Nội dung chuyển khoản
+                    {" "}
+                    <b>{payment.content}</b>
+                </p>
+
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                        verifyPayment(
+                            payment.demo ? "demo" : "check"
+                        )
+                    }
                 >
-                  {savedAddresses.map(addr => (
-                    <option
-                      key={addr._id}
-                      value={addr._id}
-                    >
-                      {addr.label} - {addr.street}, {addr.city}
-                      {addr.isDefault ? ' (Mặc định)' : ''}
-                    </option>
-                  ))}
-                </select>
+                    {busy
+                        ? "Đang xử lý..."
+                        : payment.demo
+                            ? "Xác nhận thanh toán"
+                            : "Kiểm tra thanh toán"}
+                </button>
 
-                {/* XEM ĐỊA CHỈ ĐANG CHỌN */}
-                <div className="selected-address-preview">
-                  <h4>Địa chỉ giao hàng đang chọn</h4>
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                        verifyPayment("cancel")
+                    }
+                >
+                    Hủy đơn 
+                </button>
 
-                  <p>
+            </section>
+        );
+    }
+
+    return (
+        <main className="tf-checkout">
+
+            <section>
+
+                <div className="tf-checkout-heading">
+
+                    <h2>Thông tin giao hàng</h2>
+
+                    <p>
+                        Lựa chọn địa chỉ nhận món ăn của bạn.
+                    </p>
+
+                </div>
+
+                {error && (
+                    <div className="tf-address-error">
+
+                        <p>{error}</p>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setRetry(prev => prev + 1)
+                            }
+                        >
+                            Thử lại
+                        </button>
+
+                    </div>
+                )}
+
+                {!addresses && !error && (
+                    <p>Đang tải địa chỉ giao hàng...</p>
+                )}
+
+                {addresses && !editing && (
+                    <>
+
+                        {addresses.map(address => (
+                            <label
+                                className="tf-address"
+                                key={address._id}
+                            >
+
+                                <input
+                                    type="radio"
+                                    name="destination"
+                                    checked={
+                                        selectedId === address._id
+                                    }
+                                    onChange={() =>
+                                        setSelectedId(address._id)
+                                    }
+                                />
+
+                                <span>
+
+                                    <strong>
+                                        {address.label}
+                                    </strong>
+
+                                    {address.isDefault && (
+                                        <em>Mặc định</em>
+                                    )}
+
+                                    <b>
+                                        {address.firstName}
+                                        {" "}
+                                        {address.lastName}
+                                        {" · "}
+                                        {address.phone}
+                                    </b>
+
+                                    {[
+                                        address.street,
+                                        address.state,
+                                        address.city,
+                                        address.country,
+                                        address.zipcode
+                                    ]
+                                        .filter(Boolean)
+                                        .join(", ")}
+
+                                </span>
+
+                            </label>
+                        ))}
+
+                        <button
+                            type="button"
+                            className="tf-new"
+                            onClick={() => setEditing(true)}
+                        >
+                            + Thêm địa chỉ giao hàng mới
+                        </button>
+
+                    </>
+                )}
+
+                {editing && (
+
+                    <form onSubmit={saveAddress}>
+
+                        <h3>Thêm địa chỉ mới</h3>
+
+                        {Object.entries(addressFields).map(
+                            ([key, label]) => (
+
+                                <label key={key}>
+
+                                    {label}
+
+                                    <input
+                                        name={key}
+                                        type={
+                                            key === "phone"
+                                                ? "tel"
+                                                : "text"
+                                        }
+                                        required={
+                                            !["state", "zipcode"]
+                                                .includes(key)
+                                        }
+                                        defaultValue={
+                                            key === "country"
+                                                ? "Việt Nam"
+                                                : key === "phone"
+                                                    ? profile.phone || ""
+                                                    : ""
+                                        }
+                                        placeholder={
+                                            key === "label"
+                                                ? "Nhà riêng, Công ty..."
+                                                : label
+                                        }
+                                    />
+
+                                </label>
+
+                            )
+                        )}
+
+                        <label>
+
+                            <input
+                                type="checkbox"
+                                name="isDefault"
+                                defaultChecked={
+                                    addresses?.length === 0
+                                }
+                            />
+
+                            {" "}Đặt làm địa chỉ mặc định
+
+                        </label>
+
+                        <button
+                            type="submit"
+                            disabled={busy}
+                        >
+                            {busy
+                                ? "Đang lưu..."
+                                : "Lưu và chọn địa chỉ"}
+                        </button>
+
+                        {addresses?.length > 0 && (
+
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                    setEditing(false)
+                                }
+                            >
+                                Hủy bỏ
+                            </button>
+
+                        )}
+
+                    </form>
+
+                )}
+
+                {profile.email && (
+                    <div className="tf-checkout-email">
+
+                        <span>
+                            Email nhận thông tin đơn hàng
+                        </span>
+
+                        <b>{profile.email}</b>
+
+                    </div>
+                )}
+
+            </section>
+
+            <aside>
+
+                <h2>Đơn hàng của bạn</h2>
+
+                {items.map(item => {
+                    const food = food_list.find(
+                        food => food._id === item._id
+                    );
+
+                    return (
+                        <div
+                            className="tf-checkout-product"
+                            key={item._id}
+                        >
+
+                            <img
+                                src={`${url}/images/${food.image}`}
+                                alt={food.name}
+                            />
+
+                            <span>
+                                {food.name}
+                                <small>
+                                    Số lượng: {item.quantity}
+                                </small>
+                            </span>
+
+                            <b>
+                                {formatMoney(
+                                    food.price * item.quantity
+                                )}
+                            </b>
+
+                        </div>
+                    );
+                })}
+
+                {items.length === 0 && (
+                    <Link to="/cart">
+                        Kiểm tra giỏ hàng
+                    </Link>
+                )}
+
+                <hr />
+
+                <div>
+                    Tạm tính
+                    <b>{formatMoney(subtotal)}</b>
+                </div>
+
+                <div>
+                    Phí giao hàng
+                    <b>{formatMoney(deliveryFee)}</b>
+                </div>
+
+                <div>
+                    Giảm giá
+                    <b>−{formatMoney(discount)}</b>
+                </div>
+
+                <hr />
+
+                <div className="tf-final-total">
+
+                    Tổng thanh toán
+
                     <strong>
-                      {data.firstName} {data.lastName}
+                        {formatMoney(total)}
                     </strong>
-                  </p>
 
-                  <p>{data.street}</p>
-                  <p>{data.city}</p>
-                  <p>{data.phone}</p>
                 </div>
 
                 <button
-                  type="button"
-                  className="new-address-btn"
-                  onClick={handleNewAddress}
+                    type="button"
+                    disabled={
+                        busy ||
+                        editing ||
+                        !selectedId ||
+                        total <= 0
+                    }
+                    onClick={placeOrder}
                 >
-                  + Thêm địa chỉ giao hàng mới
+                    {busy
+                        ? "Đang xử lý..."
+                        : "Tiến hành thanh toán"}
                 </button>
 
-              </div>
-            )}
+            </aside>
 
-            {/* NHẬP ĐỊA CHỈ MỚI */}
-            {useNewAddress && (
-              <div className="new-address-section">
-
-                <h3>Nhập địa chỉ giao hàng mới</h3>
-
-                {savedAddresses.length > 0 && (
-                  <button
-                    type="button"
-                    className="back-address-btn"
-                    onClick={handleSavedAddress}
-                  >
-                    ← Chọn địa chỉ đã lưu
-                  </button>
-                )}
-
-                <div className="multi-fields">
-
-                  <input
-                    required
-                    name="firstName"
-                    value={data.firstName}
-                    onChange={onChangeHandler}
-                    placeholder="Họ"
-                  />
-
-                  <input
-                    required
-                    name="lastName"
-                    value={data.lastName}
-                    onChange={onChangeHandler}
-                    placeholder="Tên"
-                  />
-
-                </div>
-
-                <input
-                  required
-                  name="street"
-                  value={data.street}
-                  onChange={onChangeHandler}
-                  placeholder="Địa chỉ đường/phố"
-                />
-
-                <input
-                  required
-                  name="city"
-                  value={data.city}
-                  onChange={onChangeHandler}
-                  placeholder="Tỉnh/Thành phố"
-                />
-
-                <input
-                  name="state"
-                  value={data.state}
-                  onChange={onChangeHandler}
-                  placeholder="Quận/Huyện"
-                />
-
-                <input
-                  name="zipcode"
-                  value={data.zipcode}
-                  onChange={onChangeHandler}
-                  placeholder="Mã bưu điện"
-                />
-
-                <input
-                  name="country"
-                  value={data.country}
-                  onChange={onChangeHandler}
-                  placeholder="Quốc gia"
-                />
-
-                <input
-                  required
-                  name="phone"
-                  type="tel"
-                  value={data.phone}
-                  onChange={onChangeHandler}
-                  placeholder="Số điện thoại"
-                />
-
-              </div>
-            )}
-
-            {/* TRƯỜNG HỢP CHƯA CÓ ĐỊA CHỈ */}
-            {savedAddresses.length === 0 && (
-              <p className="no-address-message">
-                Bạn chưa có địa chỉ giao hàng được lưu.
-                Vui lòng nhập địa chỉ mới bên dưới.
-              </p>
-            )}
-
-          </>
-        )}
-
-        {/* EMAIL DÙNG CHO ĐƠN HÀNG */}
-        {!loadingAddresses && (
-          <div className="checkout-email">
-            <label>Email nhận thông tin đơn hàng</label>
-
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Nhập địa chỉ email"
-            />
-          </div>
-        )}
-
-      </div>
-
-      {/* TỔNG TIỀN */}
-      <div className="place-order-right">
-
-        <div className="cart-total">
-
-          <h2>Tổng tiền giỏ hàng</h2>
-
-          <div>
-
-            <div className="cart-total-details">
-              <p>Tạm tính</p>
-              <p>
-                {(subtotal * 1000).toLocaleString('vi-VN')} ₫
-              </p>
-            </div>
-
-            <hr />
-
-            <div className="cart-total-details">
-              <p>Phí giao hàng</p>
-              <p>
-                {(delivery * 1000).toLocaleString('vi-VN')} ₫
-              </p>
-            </div>
-
-            <hr />
-
-            <div className="cart-total-details">
-              <p>Giảm giá</p>
-              <p>
-                -{(discount * 1000).toLocaleString('vi-VN')} ₫
-              </p>
-            </div>
-
-            <hr />
-
-            <div className="cart-total-details">
-              <b>Tổng thanh toán</b>
-              <b>
-                {(finalTotal * 1000).toLocaleString('vi-VN')} ₫
-              </b>
-            </div>
-
-          </div>
-
-          <button
-            type="submit"
-            disabled={isPlacingOrder || showQRPayment}
-          >
-            {isPlacingOrder
-              ? 'ĐANG XỬ LÝ...'
-              : 'TIẾN HÀNH THANH TOÁN'}
-          </button>
-
-        </div>
-
-      </div>
-
-      {/* THANH TOÁN QR */}
-      {showQRPayment && paymentData && (
-        <QRPayment
-          qrCode={paymentData.qrCode}
-          paymentInfo={paymentData.paymentInfo}
-          orderId={paymentData.orderId}
-          url={url}
-          token={token}
-        />
-      )}
-
-    </form>
-  );
+        </main>
+    );
 };
 
 export default PlaceOrder;

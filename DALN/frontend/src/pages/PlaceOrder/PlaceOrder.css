@@ -1,41 +1,634 @@
-.place-order {
+.tf-basket {
+    position: fixed;
+    right: 35px;
+    bottom: 35px;
+    z-index: 900;
     display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 50px;
-    margin-top: 100px;
-}
-
-.place-order-left {
-    width: 100%;
-    max-width: max(30%, 500px);
-}
-
-.place-order-left .title {
-    font-size: 30px;
+    align-items: center;
+    justify-content: center;
+    gap: 17px;
+    padding: 17px 24px;
+    background: #e34c2e;
+    color: #ffffff;
+    border-radius: 50px;
+    text-decoration: none;
+    font-size: 15px;
     font-weight: 600;
-    margin-bottom: 50px;
+    box-shadow: 0 8px 25px rgba(227, 76, 46, 0.28);
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
+    animation: tfBasketOpen 0.3s ease-out;
 }
 
-.place-order-left input {
-    margin-bottom: 15px;
-    width: 100%;
-    padding: 10px;
-    border: 1px solid #c5c5c5;
-    border-radius: 4px;
-    outline-color: tomato;
+.tf-basket:hover {
+    background: #ca4024;
+    transform: translateY(-3px);
 }
 
-.place-order-left .multi-fields {
+.tf-basket-icon {
+    position: relative;
     display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tf-basket-count {
+    position: absolute;
+    top: -10px;
+    right: -11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    background: #ffffff;
+    border: 2px solid #e34c2e;
+    color: #dc4325;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.tf-basket b {
+    padding-left: 17px;
+    border-left: 1px solid rgba(255, 255, 255, 0.4);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tf-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 11px 17px;
+    margin: 25px 0 28px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #475569;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.tf-back:hover {
+    background: #fff5f1;
+    color: #dc4325;
+    border-color: #ffc5b8;
+}
+
+.tf-back svg {
+    transition: transform 0.2s ease;
+}
+
+.tf-back:hover svg {
+    transform: translateX(-3px);
+}
+
+.app .food-detail .back-button {
+    display: none;
+}
+
+.app .cart {
+    margin-top: 12px;
+}
+
+.tf-cart-minus {
+    width: 32px;
+    height: 32px;
+    background: #fff1ed;
+    border: 1px solid #ffd7cc;
+    border-radius: 8px;
+    color: #e34c2e;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.tf-cart-empty {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    min-height: 300px;
+    text-align: center;
+}
+
+.tf-cart-empty h3 {
+    font-size: 21px;
+    color: #1e293b;
+}
+
+.tf-cart-empty p {
+    font-size: 14px;
+    color: #64748b;
+}
+
+.tf-cart-empty button {
+    padding: 13px 24px;
+    background: #e34c2e;
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.tf-promo-success {
+    margin-top: 14px;
+    font-size: 14px;
+    color: #dc4325;
+}
+
+.tf-checkout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    width: 100%;
+    margin: 10px auto 70px;
+    color: #1e293b;
+}
+
+.tf-checkout *,
+.tf-pay * {
+    box-sizing: border-box;
+}
+
+.tf-checkout section,
+.tf-checkout aside {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+    padding: 30px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    box-shadow: 0 5px 22px rgba(15, 23, 42, 0.035);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.tf-checkout aside {
+    position: sticky;
+    top: 25px;
+}
+
+.tf-checkout h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #1e293b;
+    letter-spacing: -0.5px;
+}
+
+.tf-checkout-heading {
+    padding-bottom: 20px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.tf-checkout-heading p {
+    margin: 7px 0 0;
+    font-size: 14px;
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.tf-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    width: 100%;
+    padding: 20px;
+    border: 1px solid #dce1e7;
+    border-radius: 13px;
+    background: #ffffff;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #64748b;
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease;
+}
+
+.tf-address:hover {
+    border-color: #ffb6a5;
+    background: #fffaf8;
+}
+
+.tf-address:has(input:checked) {
+    border-color: #ff6347;
+    background: #fff6f2;
+    box-shadow: 0 0 0 1px #ff6347;
+}
+
+.tf-address input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 5px;
+    accent-color: #e34c2e;
+    cursor: pointer;
+}
+
+.tf-address>span {
+    flex: 1;
+    min-width: 0;
+}
+
+.tf-address strong {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.tf-address em {
+    display: inline-block;
+    margin-left: 12px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: #ffe6dc;
+    color: #c94021;
+    font-size: 12px;
+    font-weight: 500;
+    font-style: normal;
+}
+
+.tf-address b {
+    display: block;
+    font-size: 14px;
+    color: #334155;
+    font-weight: 500;
+    margin: 5px 0;
+}
+
+.tf-checkout button,
+.tf-pay button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 47px;
+    padding: 13px 20px;
+    background: #e34c2e;
+    border: 1px solid #e34c2e;
+    color: #ffffff;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.tf-checkout button:hover,
+.tf-pay button:hover {
+    background: #c93d22;
+    border-color: #c93d22;
+}
+
+.tf-checkout .tf-new {
+    width: 100%;
+    min-height: 52px;
+    border: 1px dashed #ffad9d;
+    background: #fffaf8;
+    color: #dc4325;
+}
+
+.tf-checkout .tf-new:hover {
+    background: #fff1ed;
+    border-color: #ff6347;
+}
+
+.tf-checkout button:disabled,
+.tf-pay button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.tf-checkout form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    padding: 22px;
+    background: #fafbfc;
+    border: 1px solid #edf0f4;
+    border-radius: 14px;
+}
+
+.tf-checkout form h3 {
+    font-size: 17px;
+    font-weight: 600;
+    color: #1e293b;
+    margin: 0 0 5px;
+}
+
+.tf-checkout form h3,
+.tf-checkout form label:has([name="street"]),
+.tf-checkout form label:has([name="isDefault"]),
+.tf-checkout form label:has([name="label"]) {
+    grid-column: 1 / -1;
+}
+
+.tf-checkout form label {
+    display: block;
+    min-width: 0;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.tf-checkout form input:not([type="checkbox"]) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 45px;
+    margin-top: 8px;
+    padding: 11px 13px;
+    background: #ffffff;
+    border: 1px solid #dce1e7;
+    border-radius: 9px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #1e293b;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.tf-checkout form input:not([type="checkbox"]):focus {
+    border-color: #ff6347;
+    box-shadow: 0 0 0 3px rgba(255, 99, 71, 0.1);
+}
+
+.tf-checkout form input::placeholder {
+    color: #94a3b8;
+}
+
+.tf-checkout form input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    vertical-align: middle;
+    margin-right: 6px;
+    accent-color: #ff6347;
+    cursor: pointer;
+}
+
+.tf-checkout form button[type="button"] {
+    background: #ffffff;
+    border-color: #dce1e7;
+    color: #475569;
+}
+
+.tf-checkout form button[type="button"]:hover {
+    background: #f1f5f9;
+}
+
+.tf-checkout-email {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 17px;
+    border: 1px solid #edf0f4;
+    border-radius: 11px;
+    background: #f8fafc;
+}
+
+.tf-checkout-email span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.tf-checkout-email b {
+    font-size: 14px;
+    font-weight: 500;
+    color: #334155;
+    overflow-wrap: anywhere;
+}
+
+.tf-checkout aside>h2 {
+    padding-bottom: 20px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.tf-checkout aside>div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 14px;
+    color: #64748b;
+}
+
+.tf-checkout aside>div>b {
+    font-weight: 500;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.tf-checkout-product img {
+    width: 72px;
+    height: 54px;
+    border-radius: 9px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #f1f5f9;
+}
+
+.tf-checkout-product>span {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.tf-checkout-product small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: #8491a3;
+    margin-top: 5px;
+}
+
+.tf-checkout hr {
+    width: 100%;
+    height: 1px;
+    border: none;
+    background: #e9edf2;
+}
+
+.tf-checkout aside .tf-final-total {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.tf-final-total strong {
+    font-size: 21px;
+    color: #e34c2e;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.tf-checkout aside>button {
+    margin-top: 6px;
+    min-height: 52px;
+    font-size: 15px;
+}
+
+.tf-address-error {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #b91c1c;
+}
+
+.tf-pay {
+    display: grid;
+    gap: 19px;
+    max-width: 480px;
+    margin: 30px auto 70px;
+    padding: 30px;
+    text-align: center;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    box-shadow: 0 5px 22px rgba(15, 23, 42, 0.04);
+}
+
+.tf-pay h2 {
+    font-size: 22px;
+    color: #1e293b;
+}
+
+.tf-pay h3 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #e34c2e;
+}
+
+.tf-pay img {
+    display: block;
+    margin: auto;
+    max-width: 100%;
+}
+
+.tf-pay p {
+    font-size: 14px;
+    color: #64748b;
+    line-height: 1.7;
+}
+
+.tf-pay p b {
+    color: #1e293b;
+}
+
+.tf-pay button:last-child {
+    background: #ffffff;
+    color: #475569;
+    border-color: #dce1e7;
+}
+
+.tf-bank {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    background: #f8fafc;
+    border-radius: 12px;
+}
+
+.tf-bank p {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
     gap: 10px;
 }
 
-.place-order-right {
-    width: 100%;
-    max-width: max(40%, 500px);
+@keyframes tfBasketOpen {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
-.place-order .cart-total button {
-    margin-top: 30px;
+@media (max-width: 950px) {
+    .tf-checkout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 22px;
+    }
+
+    .tf-checkout aside {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .tf-basket {
+        right: 16px;
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        gap: 13px;
+        padding: 14px 18px;
+        font-size: 13px;
+    }
+
+    .tf-basket b {
+        font-size: 13px;
+        padding-left: 13px;
+    }
+
+    .tf-checkout section,
+    .tf-checkout aside {
+        padding: 18px;
+    }
+
+    .tf-checkout form {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px;
+    }
+
+    .tf-checkout h2 {
+        font-size: 19px;
+    }
+
+    .tf-checkout-product img {
+        width: 60px;
+        height: 45px;
+    }
+
+    .tf-final-total strong {
+        font-size: 18px;
+    }
+
+    .tf-address {
+        padding: 15px;
+    }
+
+    .tf-address em {
+        margin-left: 6px;
+    }
+
+    .tf-back {
+        margin: 18px 0;
+    }
+
+    .tf-pay {
+        padding: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tf-basket {
+        animation: none;
+    }
 }
