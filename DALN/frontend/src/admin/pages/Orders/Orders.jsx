@@ -1,87 +1,95 @@
 import React, {
   useCallback,
   useEffect,
-  useState
+  useState,
+  useRef
 } from "react";
 
 import axios from "axios";
 import { toast } from "react-toastify";
-
 import { assets } from "../../assets/assets";
 
 import "./Orders.css";
 
-const statusLabels = {
+const labels = {
   "Order Placed": "Đã đặt hàng",
   "Food Processing": "Đang chuẩn bị món",
   "Out for delivery": "Đang giao hàng",
   "Delivered": "Đã giao hàng thành công"
 };
 
-const Orders = ({ url }) => {
+const money = (amount) =>
+  Math.round(amount * 1000)
+    .toLocaleString("vi-VN") + " ₫";
+
+export default function Orders({ url }) {
+
   const [orders, setOrders] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(null);
 
-  const token =
-    localStorage.getItem("adminToken");
+  const dialog = useRef(null);
+  const lock = useRef(false);
 
-  const api = `${url}/api/order`;
+  const token = localStorage.getItem("adminToken");
 
-  const fetchOrders = useCallback(async () => {
+  const api = url + "/api/order";
+
+  useEffect(() => {
+    if (selected && !dialog.current.open) {
+      dialog.current.showModal();
+    }
+
+    if (!selected && dialog.current?.open) {
+      dialog.current.close();
+    }
+  }, [selected]);
+
+  const close = () => {
+    if (!lock.current) {
+      setSelected(null);
+    }
+  };
+
+  const load = useCallback(async () => {
     try {
-      const response = await axios.get(
-        `${api}/list`,
+      const { data } = await axios.get(
+        api + "/list",
         {
           headers: { token }
         }
       );
 
-      if (response.data.success) {
-        setOrders(response.data.data || []);
+      if (data.success) {
+        setOrders(data.data);
       } else {
-        toast.error(
-          response.data.message ||
-          "Không thể tải danh sách đơn hàng"
-        );
+        toast.error(data.message);
       }
 
-    } catch (error) {
-      toast.error("Không thể tải danh sách đơn hàng");
+    } catch {
+      toast.error("Không tải được đơn hàng");
     }
   }, [api, token]);
 
   useEffect(() => {
-    fetchOrders();
+    load();
 
-    const timer = setInterval(
-      fetchOrders,
-      30000
-    );
+    const timer = setInterval(load, 30000);
 
     return () => clearInterval(timer);
 
-  }, [fetchOrders]);
+  }, [load]);
 
-  const updateOrder = async (orderId, status) => {
-    if (busy) return;
+  async function update(orderId, status) {
 
-    if (!status) {
-      const confirmed = window.confirm(
-        "Bạn đã kiểm tra tài khoản ngân hàng và xác nhận nhận đủ tiền với đúng nội dung chuyển khoản chưa?"
-      );
+    if (lock.current) return;
 
-      if (!confirmed) return;
-    }
+    lock.current = true;
+    setBusy(true);
 
     try {
-      setBusy(true);
-
-      const endpoint = status
-        ? "/status"
-        : "/confirm";
-
-      const response = await axios.post(
-        `${api}${endpoint}`,
+      const { data } = await axios.post(
+        api + (status ? "/status" : "/confirm"),
         {
           orderId,
           status
@@ -91,202 +99,253 @@ const Orders = ({ url }) => {
         }
       );
 
-      if (response.data.success) {
-        if (!status) {
-          toast.success(
-            "Đã xác nhận thanh toán"
-          );
-        } else if (status === "Delivered") {
-          toast.success(
-            `Giao hàng thành công! Khách nhận ${response.data.pointsEarned || 0
-            } điểm`
-          );
-        } else {
-          toast.success(
-            "Đã cập nhật trạng thái đơn hàng"
-          );
-        }
-      } else {
-        toast.error(
-          response.data.message ||
-          "Không thể cập nhật đơn hàng"
+      if (data.success) {
+
+        setSelected(null);
+
+        toast.success(
+          status
+            ? "Đã cập nhật trạng thái đơn hàng"
+            : "Đã xác nhận thanh toán",
+          {
+            theme: "light",
+            toastId:
+              "order-" +
+              orderId +
+              "-" +
+              (status || "paid")
+          }
         );
+
+      } else {
+        toast.error(data.message);
       }
 
-    } catch (error) {
+    } catch (err) {
+
       toast.error(
-        error.response?.data?.message ||
-        "Không thể cập nhật đơn hàng"
+        err.response?.data?.message ||
+        "Không cập nhật được đơn hàng"
       );
 
     } finally {
-      await fetchOrders();
-      setBusy(false);
-    }
-  };
+      await load();
 
-  const formatMoney = (amount) => {
-    return `${Math.round(
-      Number(amount || 0) * 1000
-    ).toLocaleString("vi-VN")} ₫`;
-  };
+      setBusy(false);
+
+      lock.current = false;
+    }
+  }
 
   return (
     <div className="order add">
 
       <h3>Quản lý đơn hàng</h3>
 
-      {!orders && (
-        <p>Đang tải đơn hàng...</p>
-      )}
+      {!orders && <p>Đang tải...</p>}
 
       {orders?.length === 0 && (
-        <p>Chưa có đơn hàng nào.</p>
+        <p>Chưa có đơn hàng</p>
       )}
 
       <div className="order-list">
 
-        {orders?.map(order => (
-
+        {orders?.map(o => (
           <div
             className="order-item"
-            key={order._id}
+            key={o._id}
           >
-
             <img
               src={assets.parcel_icon}
               alt="Đơn hàng"
             />
 
             <div>
-
-              <b>
-                DALN{order._id.slice(-6)}
-              </b>
+              <b>DALN{o._id.slice(-6)}</b>
 
               <p className="order-item-food">
-                {order.items.map(item =>
-                  `${item.name} × ${item.quantity}`
+                {o.items.map(i =>
+                  i.name + " × " + i.quantity
                 ).join(", ")}
               </p>
 
               <p className="order-item-name">
-                {order.address?.firstName}
+                {o.address.firstName}
                 {" "}
-                {order.address?.lastName}
+                {o.address.lastName}
               </p>
 
-              <div className="order-item-address">
-
-                <p>
-                  {[
-                    order.address?.street,
-                    order.address?.state,
-                    order.address?.city,
-                    order.address?.country,
-                    order.address?.zipcode
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
-
-              </div>
-
-              <p className="order-item-phone">
-                {order.address?.phone}
+              <p className="order-item-address">
+                {[
+                  o.address.street,
+                  o.address.state,
+                  o.address.city,
+                  o.address.country,
+                  o.address.zipcode
+                ].filter(Boolean).join(", ")}
               </p>
+
+              <p>{o.address.phone}</p>
 
               <p>
                 Thanh toán:{" "}
 
-                <strong>
-                  {order.payment
+                <b>
+                  {o.payment
                     ? "Đã thanh toán"
                     : "Chưa thanh toán"}
-                </strong>
+                </b>
               </p>
 
               <p>
                 Điểm thưởng:{" "}
 
-                {order.pointsAwarded
-                  ? "Đã cộng"
-                  : "Chưa cộng"}
+                <b>
+                  {o.pointsAwarded
+                    ? "Đã cộng"
+                    : "Chưa cộng"}
+                </b>
               </p>
-
             </div>
 
-            <p>
-              Số món: {order.items.length}
-            </p>
+            <p>Số món: {o.items.length}</p>
 
-            <b>
-              {formatMoney(order.amount)}
-            </b>
+            <b>{money(o.amount)}</b>
 
-            {order.payment ? (
-
+            {o.payment ? (
               <select
-                value={order.status}
                 disabled={
                   busy ||
-                  order.status === "Delivered"
+                  o.status === "Delivered"
                 }
-                onChange={(event) =>
-                  updateOrder(
-                    order._id,
-                    event.target.value
-                  )
+
+                value={o.status}
+
+                onChange={e =>
+                  update(o._id, e.target.value)
                 }
               >
-
-                {Object.entries(statusLabels)
-                  .map(([value, label]) => (
-
+                {Object.entries(labels).map(
+                  ([value, label]) => (
                     <option
                       key={value}
                       value={value}
                     >
                       {label}
                     </option>
-
-                  ))}
-
+                  )
+                )}
               </select>
 
             ) : (
-
               <button
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  updateOrder(order._id)
-                }
-                style={{
-                  background: "#e34c2e",
-                  color: "#ffffff",
-                  padding: "12px 15px",
-                  border: "none",
-                  borderRadius: "9px",
-                  fontFamily: "inherit",
-                  fontSize: "13px",
-                  fontWeight: "600",
-                  cursor: "pointer"
-                }}
+                onClick={() => setSelected(o)}
               >
                 Xác nhận đã nhận tiền
               </button>
-
             )}
 
           </div>
-
         ))}
 
       </div>
 
+      <dialog
+        ref={dialog}
+        className="payment-confirm"
+        aria-labelledby="payment-title"
+
+        onCancel={e => {
+          e.preventDefault();
+          close();
+        }}
+      >
+        {selected && (
+          <>
+            <div className="pc-heading">
+
+              <span className="pc-symbol">
+                ✓
+              </span>
+
+              <button
+                type="button"
+                className="pc-close"
+                disabled={busy}
+                onClick={close}
+                aria-label="Đóng"
+              >
+                ×
+              </button>
+
+            </div>
+
+            <h2 id="payment-title">
+              Xác nhận đã nhận tiền
+            </h2>
+
+            <p>
+              Vui lòng đối chiếu số tiền và
+              nội dung chuyển khoản trong
+              tài khoản ngân hàng trước khi
+              xác nhận.
+            </p>
+
+            <div className="pc-details">
+
+              <div>
+                <span>Mã đơn hàng</span>
+
+                <b>
+                  {selected._id.slice(-6)}
+                </b>
+              </div>
+
+              <div>
+                <span>Số tiền cần nhận</span>
+
+                <strong>
+                  {money(selected.amount)}
+                </strong>
+              </div>
+
+            </div>
+
+            <p className="pc-note">
+              Đơn hàng sẽ được đánh dấu đã
+              thanh toán sau khi xác nhận.
+            </p>
+
+            <div className="pc-actions">
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={close}
+              >
+                Hủy
+              </button>
+
+              <button
+                type="button"
+                disabled={busy}
+
+                onClick={() =>
+                  update(selected._id)
+                }
+              >
+                {busy
+                  ? "Đang xác nhận..."
+                  : "Đã nhận đủ tiền"}
+              </button>
+
+            </div>
+          </>
+        )}
+      </dialog>
+
     </div>
   );
-};
-
-export default Orders;
+}

@@ -1,337 +1,208 @@
-import React, { useState, useEffect, useContext } from 'react';
-import './FlashSaleBanner.css';
-import { StoreContext } from '../../../context/StoreContext';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import React, { useContext } from "react";
 
-const FlashSaleBanner = () => {
+import { Link } from "react-router-dom";
 
-    const { url } = useContext(StoreContext);
-    const navigate = useNavigate();
+import {
+    StoreContext
+} from "../../../context/StoreContext";
 
-    const [currentSale, setCurrentSale] = useState(null);
-    const [timeRemaining, setTimeRemaining] = useState({});
+import "./FlashSaleBanner.css";
 
-    useEffect(() => {
+const money = (n) =>
+    Math.round(n * 1000)
+        .toLocaleString("vi-VN") + " ₫";
 
-        const fetchFlashSales = async () => {
+function Countdown({ end, now }) {
 
-            try {
+    const secs = Math.max(
+        0,
+        Math.floor(
+            (new Date(end) - now) / 1000
+        )
+    );
 
-                const response = await axios.get(
-                    `${url}/api/flashsale/active`
-                );
+    const parts = [
+        [Math.floor(secs / 86400), "Ngày"],
 
-                if (
-                    response.data.success &&
-                    response.data.data?.length > 0
-                ) {
+        [Math.floor(secs / 3600) % 24, "Giờ"],
 
-                    setCurrentSale(response.data.data[0]);
+        [Math.floor(secs / 60) % 60, "Phút"],
 
-                } else {
-
-                    setCurrentSale(null);
-                }
-
-            } catch (error) {
-
-                console.error(
-                    "Lỗi khi tải chương trình khuyến mãi:",
-                    error
-                );
-            }
-        };
-
-        fetchFlashSales();
-
-        const interval = setInterval(fetchFlashSales, 30000);
-
-        return () => clearInterval(interval);
-
-    }, [url]);
-
-    useEffect(() => {
-
-        if (!currentSale) return;
-
-        const calculateTimeRemaining = () => {
-
-            const now = new Date().getTime();
-
-            const endTime = new Date(
-                currentSale.endTime
-            ).getTime();
-
-            const difference = endTime - now;
-
-            if (difference <= 0) {
-
-                setTimeRemaining({ expired: true });
-
-                return;
-            }
-
-            const days = Math.floor(
-                difference / (1000 * 60 * 60 * 24)
-            );
-
-            const hours = Math.floor(
-                (difference % (1000 * 60 * 60 * 24)) /
-                (1000 * 60 * 60)
-            );
-
-            const minutes = Math.floor(
-                (difference % (1000 * 60 * 60)) /
-                (1000 * 60)
-            );
-
-            const seconds = Math.floor(
-                (difference % (1000 * 60)) / 1000
-            );
-
-            setTimeRemaining({
-                days,
-                hours,
-                minutes,
-                seconds,
-                expired: false
-            });
-        };
-
-        calculateTimeRemaining();
-
-        const timer = setInterval(
-            calculateTimeRemaining,
-            1000
-        );
-
-        return () => clearInterval(timer);
-
-    }, [currentSale]);
-
-    const handleItemClick = (foodId) => {
-
-        navigate(`/food/${foodId}`);
-    };
-
-    const formatMoney = (price) => {
-
-        return Math.round(
-            Number(price) * 1000
-        ).toLocaleString('vi-VN') + '₫';
-    };
-
-    if (!currentSale || timeRemaining.expired) {
-
-        return null;
-    }
+        [secs % 60, "Giây"]
+    ];
 
     return (
+        <div className="fs-countdown">
 
-        <div className='flash-sale-banner'>
+            <small>Kết thúc sau</small>
 
-            <div className='flash-sale-content'>
+            <div>
 
-                <div className='flash-sale-header'>
+                {parts.map(([n, label]) => (
 
-                    <div className='flash-sale-title'>
+                    <span key={label}>
 
-                        <span className='flash-icon'>
-                            
-                        </span>
+                        <b>
+                            {String(n).padStart(2, "0")}
+                        </b>
 
-                        <div>
+                        <small>{label}</small>
 
-                            <h2>
-                                {currentSale.title ||
-                                    'Khuyến mãi giờ vàng'}
-                            </h2>
+                    </span>
 
-                            <p>
-                                {currentSale.description ||
-                                    `Giảm giá lên đến ${currentSale.discountPercent}%!`}
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                    <div className='countdown-timer'>
-
-                        <div className='countdown-label'>
-                            Kết thúc sau:
-                        </div>
-
-                        <div className='countdown-time'>
-
-                            {timeRemaining.days > 0 && (
-
-                                <div className='time-unit'>
-
-                                    <span className='time-value'>
-
-                                        {String(
-                                            timeRemaining.days
-                                        ).padStart(2, '0')}
-
-                                    </span>
-
-                                    <span className='time-label'>
-                                        Ngày
-                                    </span>
-
-                                </div>
-
-                            )}
-
-                            <div className='time-unit'>
-
-                                <span className='time-value'>
-
-                                    {String(
-                                        timeRemaining.hours || 0
-                                    ).padStart(2, '0')}
-
-                                </span>
-
-                                <span className='time-label'>
-                                    Giờ
-                                </span>
-
-                            </div>
-
-                            <div className='time-unit'>
-
-                                <span className='time-value'>
-
-                                    {String(
-                                        timeRemaining.minutes || 0
-                                    ).padStart(2, '0')}
-
-                                </span>
-
-                                <span className='time-label'>
-                                    Phút
-                                </span>
-
-                            </div>
-
-                            <div className='time-unit'>
-
-                                <span className='time-value'>
-
-                                    {String(
-                                        timeRemaining.seconds || 0
-                                    ).padStart(2, '0')}
-
-                                </span>
-
-                                <span className='time-label'>
-                                    Giây
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                {currentSale.foodItems &&
-                currentSale.foodItems.length > 0 ? (
-
-                    <div className='flash-sale-items'>
-
-                        {currentSale.foodItems.map((item) => {
-
-                            const discountedPrice =
-
-                                item.price *
-                                (1 - currentSale.discountPercent / 100);
-
-                            return (
-
-                                <div
-
-                                    key={item._id}
-
-                                    className='flash-item-card'
-
-                                    onClick={() =>
-                                        handleItemClick(item._id)
-                                    }
-
-                                >
-
-                                    <div className='discount-badge'>
-
-                                        -{currentSale.discountPercent}%
-
-                                    </div>
-
-                                    <img
-
-                                        src={`${url}/images/${item.image}`}
-
-                                        alt={item.name}
-
-                                        className='flash-item-image'
-
-                                    />
-
-                                    <div className='flash-item-info'>
-
-                                        <div className='flash-item-name'>
-
-                                            {item.name}
-
-                                        </div>
-
-                                        <div className='flash-item-prices'>
-
-                                            <span className='original-price'>
-
-                                                {formatMoney(item.price)}
-
-                                            </span>
-
-                                            <span className='sale-price'>
-
-                                                {formatMoney(discountedPrice)}
-
-                                            </span>
-
-                                        </div>
-
-                                    </div>
-
-                                </div>
-
-                            );
-                        })}
-
-                    </div>
-
-                ) : (
-
-                    <div className='no-flash-sale'>
-
-                        <p>
-                            Những ưu đãi hấp dẫn đang diễn ra!
-                            <p>Sale toàn bộ sản phẩm</p>
-                            
-                        </p>
-
-                    </div>
-
-                )}
+                ))}
 
             </div>
 
         </div>
     );
-};
+}
 
-export default FlashSaleBanner;
+export default function FlashSaleBanner() {
+
+    const {
+        url,
+        flashSales = [],
+        flashNow,
+        food_list
+    } = useContext(StoreContext);
+
+    const seen = new Set();
+
+    const groups = flashSales.map(sale => ({
+
+        ...sale,
+
+        foodItems: (sale.foodItems || []).filter(item => {
+
+            if (!item || seen.has(item._id)) {
+
+                return false;
+            }
+
+            seen.add(item._id);
+
+            return true;
+        })
+
+    })).filter(sale =>
+        sale.foodItems.length > 0
+    );
+
+    if (!groups.length) {
+
+        return null;
+    }
+
+    return (
+        <section
+            className="fs-home"
+            aria-label="Khuyến mãi chớp nhoáng"
+        >
+
+            {groups.map(sale => (
+
+                <article
+                    key={sale._id}
+                    className="fs-group"
+                >
+
+                    <header className="fs-header">
+
+                        <div>
+
+                            <span className="fs-label">
+                                ⚡ FLASH SALE · GIẢM{" "}
+                                {sale.discountPercent}%
+                            </span>
+
+                            <h2>{sale.title}</h2>
+
+                            <p>
+                                {sale.description ||
+                                    "Ưu đãi giới hạn thời gian"}
+                            </p>
+
+                        </div>
+
+                        <Countdown
+                            end={sale.endTime}
+                            now={flashNow}
+                        />
+
+                    </header>
+
+                    <div className="fs-grid">
+
+                        {sale.foodItems.map(item => {
+
+                            const food = food_list.find(
+                                f => f._id === item._id
+                            );
+
+                            const price =
+                                food?.flashSaleId === sale._id
+                                    ? food.price
+                                    : Math.round(
+                                        item.price *
+                                        (100 - sale.discountPercent) *
+                                        10
+                                    ) / 1000;
+
+                            return (
+
+                                <Link
+                                    to={"/food/" + item._id}
+
+                                    key={item._id}
+
+                                    className="fs-product"
+                                >
+
+                                    <div className="fs-image">
+
+                                        <img
+                                            src={
+                                                url +
+                                                "/images/" +
+                                                item.image
+                                            }
+
+                                            alt={item.name}
+                                        />
+
+                                        <span>
+                                            −{sale.discountPercent}%
+                                        </span>
+
+                                    </div>
+
+                                    <div className="fs-info">
+
+                                        <h3>{item.name}</h3>
+
+                                        <strong>
+                                            {money(price)}
+                                        </strong>
+
+                                        <del>
+                                            {money(item.price)}
+                                        </del>
+
+                                    </div>
+
+                                </Link>
+
+                            );
+
+                        })}
+
+                    </div>
+
+                </article>
+
+            ))}
+
+        </section>
+    );
+}

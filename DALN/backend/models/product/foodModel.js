@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 
 const foodSchema = new mongoose.Schema({
-
     name: {
         type: String,
         required: true
@@ -36,7 +35,6 @@ const foodSchema = new mongoose.Schema({
         type: Number,
         default: 0
     }
-
 });
 
 const foodModel =

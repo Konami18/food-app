@@ -23,13 +23,17 @@ const FoodItem = ({
 }) => {
 
   const {
-
+    food_list,
     cartItems,
+    setCartItems,
     addToCart,
     removeFromCart,
     url
-
   } = useContext(StoreContext);
+
+  const displayPrice =
+    food_list?.find(food => food._id === id)?.price
+    ?? price;
 
   const navigate = useNavigate();
 
@@ -224,10 +228,8 @@ const FoodItem = ({
         {/* GIÁ MÓN ĂN */}
 
         <p className="food-item-price">
-
-          {(Number(price) * 1000)
+          {Math.round(displayPrice * 1000)
             .toLocaleString("vi-VN")}₫
-
         </p>
 
       </div>

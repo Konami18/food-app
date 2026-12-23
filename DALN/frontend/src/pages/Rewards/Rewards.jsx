@@ -1,241 +1,450 @@
+import React, {
+    useContext,
+    useEffect,
+    useState,
+    useCallback,
+    useRef
+} from "react";
 
-import React, { useContext, useEffect, useState } from 'react';
-import './Rewards.css';
-import { StoreContext } from '../../context/StoreContext';
-import axios from 'axios';
+import axios from "axios";
 
-const Rewards = () => {
+import { useNavigate } from "react-router-dom";
 
+import { toast } from "react-toastify";
+
+import { StoreContext } from "../../context/StoreContext";
+
+import "./Rewards.css";
+
+const money = (n) =>
+    Math.round(n * 1000).toLocaleString("vi-VN") + " ₫";
+
+const number = (n) =>
+    Number(n || 0).toLocaleString("vi-VN");
+
+const status = (v) =>
+    !v.isActive
+        ? "Đã khóa"
+        : v.usedCount >= v.usageLimit
+            ? "Đã dùng / giữ cho đơn"
+            : new Date(v.validUntil) < new Date()
+                ? "Hết hạn"
+                : "Có thể sử dụng";
+
+export default function Rewards() {
     const {
         url,
         token,
-        loyaltyPoints,
         refreshLoyaltyPoints
     } = useContext(StoreContext);
 
-    const [rewardsInfo, setRewardsInfo] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const navigate = useNavigate();
 
-   
-    const fetchRewardsData = async () => {
+    const [data, setData] = useState(null);
 
+    const [tab, setTab] = useState("rewards");
+
+    const [selected, setSelected] = useState(null);
+
+    const [busy, setBusy] = useState(false);
+
+    const [error, setError] = useState("");
+
+    const lock = useRef(false);
+
+    const load = useCallback(async () => {
         try {
-            const response = await axios.post(
-                `${url}/api/loyalty/rewards`,
+            const { data } = await axios.post(
+                url + "/api/loyalty/rewards",
                 {},
                 {
                     headers: { token }
                 }
             );
 
-            if (response.data.success) {
-                setRewardsInfo(response.data.rewards || []);
+            if (!data.success) {
+                throw new Error(data.message);
             }
 
-        } catch (error) {
-            console.error(
-                "Lỗi tải phần thưởng:",
-                error.response?.data || error.message
+            setData(data);
+            setError("");
+
+        } catch (e) {
+            setError(
+                e.response?.data?.message ||
+                "Không tải được phần thưởng"
             );
-        } finally {
-            setLoading(false);
         }
-    };
+    }, [url, token]);
 
     useEffect(() => {
+        setData(null);
+        setSelected(null);
 
         if (token) {
-            setLoading(true);
-            fetchRewardsData();
-            refreshLoyaltyPoints();
+            load();
         }
+    }, [token, load]);
 
-    }, [token]);
-
- 
-    const handleRedeem = async (pointsRequired, discount) => {
-
-        if (loyaltyPoints < pointsRequired) {
+    async function redeem() {
+        if (lock.current || !selected) {
             return;
         }
 
-        try {
+        lock.current = true;
 
-            const response = await axios.post(
-                `${url}/api/loyalty/redeem`,
+        setBusy(true);
+
+        try {
+            const { data } = await axios.post(
+                url + "/api/loyalty/redeem",
                 {
-                    points: pointsRequired
+                    points: selected.pointsRequired
                 },
                 {
                     headers: { token }
                 }
             );
 
-            if (response.data.success) {
-
-                alert(
-                    `Đổi thành công ${pointsRequired} điểm! ` +
-                    `Mã giảm giá: ${response.data.promoCode}`
-                );
-
-                await refreshLoyaltyPoints();
-
+            if (!data.success) {
+                throw new Error(data.message);
             }
 
-        } catch (error) {
+            toast.success("Đổi voucher thành công!");
 
-            console.error("Lỗi đổi điểm:", error);
+            setSelected(null);
 
-            alert(
-                error.response?.data?.message ||
-                "Không thể đổi điểm thưởng"
+            setTab("mine");
+
+            await Promise.all([
+                load(),
+                refreshLoyaltyPoints()
+            ]);
+
+        } catch (e) {
+            toast.error(
+                e.response?.data?.message ||
+                e.message ||
+                "Không thể đổi voucher"
             );
 
+            await load();
+
+        } finally {
+            lock.current = false;
+            setBusy(false);
         }
-    };
+    }
+
+    async function copy(code) {
+        try {
+            await navigator.clipboard.writeText(code);
+
+            toast.success("Đã sao chép mã");
+
+        } catch {
+            toast.info(
+                "Bạn có thể bôi đen mã và sao chép thủ công"
+            );
+        }
+    }
 
     if (!token) {
         return (
-            <div className="rewards-page">
-                <h2>Vui lòng đăng nhập để xem phần thưởng</h2>
-            </div>
+            <main className="tf-rewards">
+                <h2>
+                    Vui lòng đăng nhập để đổi điểm thưởng
+                </h2>
+            </main>
         );
     }
 
-    if (loading) {
-        return (
-            <div className="rewards-page">
-                <h2>Đang tải...</h2>
-            </div>
-        );
-    }
+    const points = data?.currentPoints || 0;
 
     return (
+        <main className="tf-rewards">
 
-        <div className="rewards-page">
+            <header>
+                <h2>Đổi điểm nhận ưu đãi</h2>
 
-            <h2>🎁 Phần thưởng khách hàng thân thiết</h2>
+                <p>
+                    Tích điểm mỗi đơn hàng, đổi voucher
+                    cho lần mua tiếp theo.
+                </p>
+            </header>
 
-            {/* Tổng điểm */}
-            <div className="points-banner">
+            <section className="tr-balance">
+                <div>
+                    <p>Điểm thưởng của bạn</p>
 
-                <h3>Điểm thưởng hiện tại của bạn</h3>
+                    <strong>
+                        {data ? number(points) : "—"}
+                    </strong>
 
-                <div className="points-value">
-                    {loyaltyPoints.toLocaleString('vi-VN')}
+                    <span> điểm</span>
                 </div>
 
-                <div className="points-equivalent">
-                    {loyaltyPoints >= 100
-                        ? `Bạn đã tích lũy ${loyaltyPoints} điểm thưởng!`
-                        : `Bạn cần thêm ${100 - loyaltyPoints} điểm để đạt mốc thưởng đầu tiên.`
+                <div className="tr-rule">
+                    1.000 ₫ chi tiêu = 1 điểm
+
+                    <br />
+
+                    Điểm được cộng khi giao hàng thành công.
+                </div>
+            </section>
+
+            <nav className="tr-tabs">
+                <button
+                    className={
+                        tab === "rewards" ? "active" : ""
                     }
-                </div>
 
-            </div>
+                    onClick={() => setTab("rewards")}
+                >
+                    Đổi voucher
+                </button>
 
-            {/* Cách tích điểm */}
-            <div className="how-it-works">
+                <button
+                    className={
+                        tab === "mine" ? "active" : ""
+                    }
 
-                <h3>Cách thức hoạt động</h3>
+                    onClick={() => {
+                        setTab("mine");
+                        load();
+                    }}
+                >
+                    Voucher của tôi (
+                    {data?.vouchers.length || 0})
+                </button>
+            </nav>
 
-                <ul>
-                    <li>Nhận 1 điểm cho mỗi 1.000đ chi tiêu hợp lệ.</li>
-                    <li>Điểm chỉ được cộng sau khi Admin xác nhận đơn hàng đã giao thành công.</li>
-                    <li>Mỗi đơn hàng chỉ được cộng điểm một lần.</li>
-                    <li>Đổi điểm thưởng để nhận mã giảm giá.</li>
-                    <li>Mã giảm giá có hiệu lực trong 30 ngày (theo cấu hình hệ thống).</li>
-                </ul>
+            {error && (
+                <p role="alert">
+                    {error}
 
-            </div>
+                    <button onClick={load}>
+                        Thử lại
+                    </button>
+                </p>
+            )}
 
-            {/* Danh sách phần thưởng */}
-            <div className="rewards-grid">
+            {!data && !error && (
+                <p>Đang tải phần thưởng...</p>
+            )}
 
-                {rewardsInfo.map((reward) => {
+            {data && tab === "rewards" && (
+                <div className="tr-grid">
 
-                    const isAvailable =
-                        loyaltyPoints >= reward.pointsRequired;
+                    {data.rewards.map(r => {
+                        const enough =
+                            points >= r.pointsRequired;
 
-                    const progress = Math.min(
-                        (loyaltyPoints / reward.pointsRequired) * 100,
-                        100
-                    );
+                        return (
+                            <article
+                                key={r.pointsRequired}
+                                className="tr-ticket"
+                            >
+                                <div className="tr-ticket-head">
 
-                    return (
+                                    <span>
+                                        VOUCHER 
+                                    </span>
 
-                        <div
-                            key={reward.pointsRequired}
-                            className={`reward-card ${isAvailable ? 'available' : 'unavailable'
-                                }`}
-                        >
+                                    <h3>
+                                        {money(r.discount)}
+                                    </h3>
 
-                            {!isAvailable && (
-                                <div className="lock-icon">🔒</div>
-                            )}
-
-                            <div className="reward-points">
-                                {reward.pointsRequired}
-                            </div>
-
-                            <div className="reward-points-label">
-                                POINTS
-                            </div>
-
-                            <div className="reward-discount">
-                                ${reward.discount}
-                            </div>
-
-                            <div className={`reward-status ${isAvailable ? 'available' : 'locked'
-                                }`}>
-                                {isAvailable ? '✓ Available' : 'Locked'}
-                            </div>
-
-                            {!isAvailable && (
-
-                                <div className="progress-indicator">
-
-                                    <div className="progress-bar">
-
-                                        <div
-                                            className="progress-fill"
-                                            style={{
-                                                width: `${progress}%`
-                                            }}
-                                        />
-
-                                    </div>
-
-                                    <div className="progress-text">
-                                        Còn {reward.pointsRequired - loyaltyPoints} điểm
-                                    </div>
-
+                                    <p>
+                                        Giảm trực tiếp tiền món ăn
+                                    </p>
                                 </div>
 
-                            )}
+                                <div className="tr-ticket-body">
 
-                            <button
-                                className="redeem-btn"
-                                onClick={() => handleRedeem(
-                                    reward.pointsRequired,
-                                    reward.discount
+                                    <b>
+                                        {number(r.pointsRequired)}
+                                        {" "}điểm
+                                    </b>
+
+                                    <p>
+                                        Hạn dùng 30 ngày · 1 lượt dùng
+                                    </p>
+
+                                    <p>
+                                        Đơn từ {money(r.discount)}
+                                    </p>
+
+                                    <div className="tr-progress">
+                                        <span
+                                            style={{
+                                                width:
+                                                    Math.min(
+                                                        100,
+                                                        points /
+                                                        r.pointsRequired *
+                                                        100
+                                                    ) + "%"
+                                            }}
+                                        />
+                                    </div>
+
+                                    <button
+                                        type="button"
+
+                                        disabled={!enough || busy}
+
+                                        onClick={() =>
+                                            setSelected(r)
+                                        }
+                                    >
+                                        {enough
+                                            ? "Đổi ngay"
+                                            : "Còn thiếu " +
+                                            number(
+                                                r.pointsRequired -
+                                                points
+                                            ) +
+                                            " điểm"
+                                        }
+                                    </button>
+                                </div>
+                            </article>
+                        );
+                    })}
+                </div>
+            )}
+
+            {data && tab === "mine" && (
+                <div className="tr-grid">
+
+                    {!data.vouchers.length && (
+                        <p>
+                            Bạn chưa có voucher.
+                            Hãy đổi điểm để nhận ưu đãi.
+                        </p>
+                    )}
+
+                    {data.vouchers.map(v => (
+                        <article
+                            key={v._id}
+                            className="tr-ticket"
+                        >
+                            <div className="tr-ticket-head">
+
+                                <span>{status(v)}</span>
+
+                                <h3>
+                                    {money(v.discountValue)}
+                                </h3>
+
+                                <p>
+                                    Đơn từ {money(v.minOrderAmount)}
+                                </p>
+
+                            </div>
+
+                            <div className="tr-ticket-body">
+
+                                <code>{v.code}</code>
+
+                                <p>
+                                    Đã đổi {number(v.pointsCost)} điểm
+                                </p>
+
+                                <p>
+                                    HSD{" "}
+                                    {new Date(v.validUntil)
+                                        .toLocaleDateString("vi-VN")}
+                                </p>
+
+                                <button
+                                    disabled={
+                                        status(v) !==
+                                        "Có thể sử dụng"
+                                    }
+
+                                    onClick={() => copy(v.code)}
+                                >
+                                    Sao chép mã
+                                </button>
+
+                                <button
+                                    className="tr-secondary"
+
+                                    onClick={() => navigate("/cart")}
+                                >
+                                    Đến giỏ hàng
+                                </button>
+                            </div>
+                        </article>
+                    ))}
+                </div>
+            )}
+
+            {selected && (
+                <div
+                    className="tr-overlay"
+
+                    onClick={() =>
+                        !busy && setSelected(null)
+                    }
+                >
+                    <section
+                        className="tr-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Xác nhận đổi voucher"
+
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <h3>Xác nhận đổi voucher</h3>
+
+                        <strong>
+                            {money(selected.discount)}
+                        </strong>
+
+                        <p>
+                            Bạn sẽ dùng{" "}
+                            {number(selected.pointsRequired)}
+                            {" "}điểm để nhận voucher có hạn 30 ngày.
+                        </p>
+
+                        <p>
+                            Điểm còn lại:{" "}
+
+                            <b>
+                                {number(
+                                    points -
+                                    selected.pointsRequired
                                 )}
-                                disabled={!isAvailable}
+                            </b>
+                        </p>
+
+                        <div>
+                            <button
+                                className="tr-secondary"
+
+                                disabled={busy}
+
+                                onClick={() => setSelected(null)}
                             >
-                                {isAvailable ? 'Redeem Now' : 'Not Yet'}
+                                Hủy
                             </button>
 
+                            <button
+                                disabled={busy}
+                                onClick={redeem}
+                            >
+                                {busy
+                                    ? "Đang đổi..."
+                                    : "Xác nhận đổi"
+                                }
+                            </button>
                         </div>
-
-                    );
-
-                })}
-
-            </div>
-
-        </div>
-
+                    </section>
+                </div>
+            )}
+        </main>
     );
-};
-
-export default Rewards;
+}

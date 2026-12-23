@@ -1,7 +1,11 @@
+import {
+    getSalePrices
+} from "../../utils/flashSalePricing.js";
+import "dotenv/config";
+
 import express from "express";
 import mongoose from "mongoose";
 import QRCode from "qrcode";
-import "dotenv/config";
 
 import auth from "../../middleware/auth.js";
 import admin from "../../middleware/authAdmin.js";
@@ -10,6 +14,8 @@ import User from "../../models/user/userModel.js";
 import Order from "../../models/order/orderModel.js";
 import Food from "../../models/product/foodModel.js";
 import Promo from "../../models/product/promoModel.js";
+
+import { getValidPromo } from "../../utils/promoService.js";
 
 import {
     sendOrderConfirmation
@@ -28,15 +34,12 @@ const demo =
     process.env.DEMO_PAYMENT === "true" &&
     process.env.NODE_ENV !== "production";
 
-const validId = (id) => {
-    return (
-        typeof id === "string" &&
-        /^[a-f0-9]{24}$/.test(id)
-    );
-};
+const valid = (id) =>
+    typeof id === "string" &&
+    /^[a-f0-9]{24}$/.test(id);
 
-function check(condition, message) {
-    if (!condition) {
+function check(ok, message) {
+    if (!ok) {
         throw Object.assign(
             new Error(message),
             { status: 400 }
@@ -54,42 +57,36 @@ router.post("/place", auth, async (req, res) => {
 
     const user = await User.findById(req.userId);
 
-    check(user, "Không tìm thấy tài khoản");
-
-    check(
-        validId(addressId),
-        "Vui lòng chọn địa chỉ giao hàng"
-    );
+    check(valid(addressId), "Hãy chọn địa chỉ");
 
     const address = user.addresses.id(addressId);
 
-    check(
-        address,
-        "Địa chỉ giao hàng không còn tồn tại"
-    );
+    check(address, "Địa chỉ không còn tồn tại");
 
     check(
         Array.isArray(items) &&
-        items.length > 0 &&
+        items.length &&
         items.length <= 200,
         "Giỏ hàng không hợp lệ"
     );
 
-    const ids = items.map(item => item?._id);
+    const ids = items.map(i => i?._id);
 
     check(
-        ids.every(validId) &&
+        ids.every(valid) &&
         new Set(ids).size === ids.length,
-        "Mã món ăn không hợp lệ"
+        "Mã món không hợp lệ"
     );
 
-    const foods = await Food.find({
-        _id: { $in: ids }
-    }).lean();
+    const foods = await getSalePrices(
+        await Food.find({
+            _id: { $in: ids }
+        }).lean()
+    );
 
-    const orderItems = items.map(({ _id, quantity }) => {
+    const lines = items.map(({ _id, quantity }) => {
         const food = foods.find(
-            item => String(item._id) === _id
+            f => String(f._id) === _id
         );
 
         check(
@@ -97,7 +94,7 @@ router.post("/place", auth, async (req, res) => {
             Number.isSafeInteger(quantity) &&
             quantity > 0 &&
             quantity <= 999,
-            "Vui lòng kiểm tra lại món ăn trong giỏ"
+            "Kiểm tra lại giỏ hàng"
         );
 
         return {
@@ -107,90 +104,10 @@ router.post("/place", auth, async (req, res) => {
         };
     });
 
-    const subtotal = orderItems.reduce(
-        (sum, item) => {
-            return sum + item.price * item.quantity;
-        },
+    const subtotal = lines.reduce(
+        (s, i) => s + i.quantity * i.price,
         0
     );
-
-    let discount = 0;
-
-    if (promoCode) {
-        const promo = await Promo.findOne({
-            code: String(promoCode)
-                .trim()
-                .toUpperCase()
-        });
-
-        const now = new Date();
-
-        check(
-            promo?.isActive &&
-            now >= promo.validFrom &&
-            now <= promo.validUntil &&
-            subtotal >= promo.minOrderAmount &&
-            (
-                !promo.usageLimit ||
-                promo.usedCount < promo.usageLimit
-            ),
-            "Mã giảm giá không còn hợp lệ"
-        );
-
-        if (promo.discountType === "fixed") {
-            discount = promo.discountValue;
-        } else {
-            discount = Math.min(
-                subtotal * promo.discountValue / 100,
-                promo.maxDiscount || Infinity
-            );
-        }
-    }
-
-    const deliveryFee = 10;
-
-    const amountVND = Math.round(
-        (subtotal + deliveryFee - discount) * 1000
-    );
-
-    check(
-        amountVND > 0 &&
-        amountVND === Math.round(Number(amount) * 1000),
-        "Giá đơn hàng đã thay đổi. Vui lòng kiểm tra lại giỏ hàng."
-    );
-
-    const order = new Order({
-        userId: req.userId,
-
-        items: orderItems,
-
-        amount: amountVND / 1000,
-
-        address: {
-            ...address.toObject(),
-            email: user.email
-        },
-
-        payment: false,
-
-        pointsAwarded: false,
-
-        date: new Date(),
-
-        status: "Order Placed",
-
-        estimatedDelivery: new Date(
-            Date.now() + 45 * 60 * 1000
-        ),
-
-        statusHistory: [{
-            status: "Order Placed",
-            timestamp: new Date(),
-            note: "Đã tiếp nhận đơn hàng"
-        }]
-    });
-
-    const content = `KNM${order.id.slice(-6)}`;
 
     const accountNumber =
         process.env.BANK_ACCOUNT_NUMBER;
@@ -198,26 +115,93 @@ router.post("/place", auth, async (req, res) => {
     const accountName =
         process.env.BANK_ACCOUNT_NAME;
 
-    const bank = process.env.BANK_NAME;
-
     check(
-        demo || (accountNumber && accountName && bank),
+        demo || (accountNumber && accountName),
         "Chưa cấu hình tài khoản nhận tiền"
     );
 
+    const order = await mongoose.connection.transaction(
+        async (session) => {
+            let discount = 0;
+
+            let promoId = null;
+
+            if (promoCode) {
+                const applied = await getValidPromo(
+                    promoCode,
+                    subtotal,
+                    req.userId,
+                    session
+                );
+
+                discount = applied.discount;
+
+                promoId = applied.promo.id;
+
+                await Promo.updateOne(
+                    { _id: promoId },
+                    { $inc: { usedCount: 1 } },
+                    { session }
+                );
+            }
+
+            const vnd = Math.round(
+                (subtotal + 10 - discount) * 1000
+            );
+
+            check(
+                vnd > 0 &&
+                vnd === Math.round(amount * 1000),
+                "Giá đã thay đổi, vui lòng kiểm tra giỏ"
+            );
+
+            const [created] = await Order.create(
+                [
+                    {
+                        userId: req.userId,
+                        items: lines,
+                        amount: vnd / 1000,
+                        promoId,
+
+                        address: {
+                            ...address.toObject(),
+                            email: user.email
+                        },
+
+                        payment: false,
+                        date: new Date(),
+                        status: "Order Placed",
+
+                        estimatedDelivery: new Date(
+                            Date.now() + 2700000
+                        ),
+
+                        statusHistory: [
+                            {
+                                status: "Order Placed",
+                                note: "Đã nhận đơn"
+                            }
+                        ]
+                    }
+                ],
+                { session }
+            );
+
+            return created;
+        }
+    );
+
+    const vnd = Math.round(order.amount * 1000);
+
+    const content = "TOMATO" + order.id.slice(-6);
+
     const qrCode = demo
         ? await QRCode.toDataURL(
-            `DEMO|${content}|${amountVND}`,
-            {
-                width: 300,
-                margin: 1
-            }
+            "DEMO|" + content + "|" + vnd
         )
         : null;
 
-    await order.save();
-
-    return res.json({
+    res.json({
         success: true,
         orderId: order.id,
         content,
@@ -226,71 +210,63 @@ router.post("/place", auth, async (req, res) => {
         qrCode,
         accountNumber,
         accountName,
-        bank
+        bank: process.env.BANK_NAME
     });
 });
 
-const confirmPayment = async (orderId, owner) => {
-
+async function confirm(id, owner) {
     const result = await mongoose.connection.transaction(
         async (session) => {
 
             const order = await Order.findOne({
-                _id: orderId,
+                _id: id,
                 ...owner
             }).session(session);
 
-            check(order, "Không tìm thấy đơn hàng");
+            check(order, "Không tìm thấy đơn");
 
             const user = await User.findById(
                 order.userId
             ).session(session);
 
-            check(user, "Không tìm thấy khách hàng");
+            check(user, "Không tìm thấy tài khoản");
 
             if (order.payment) {
                 return {
-                    cartData: user.cartData || {}
+                    cartData: user.cartData
                 };
             }
 
             const cart = {
-                ...(user.cartData || {})
+                ...user.cartData
             };
 
             for (const item of order.items) {
-                const quantity =
-                    Number(cart[item._id] || 0);
+                const left =
+                    Number(cart[item._id] || 0) -
+                    Number(item.quantity);
 
-                const remaining =
-                    quantity - Number(item.quantity);
-
-                if (remaining > 0) {
-                    cart[item._id] = remaining;
+                if (left > 0) {
+                    cart[item._id] = left;
                 } else {
                     delete cart[item._id];
                 }
             }
 
             await User.updateOne(
-                {
-                    _id: user._id
-                },
+                { _id: user._id },
                 {
                     $set: {
                         cartData: cart
                     }
                 },
-                {
-                    session
-                }
+                { session }
             );
 
             order.payment = true;
 
             order.statusHistory.push({
                 status: "Payment Confirmed",
-                timestamp: new Date(),
                 note: "Đã xác nhận thanh toán"
             });
 
@@ -310,35 +286,27 @@ const confirmPayment = async (orderId, owner) => {
         }
     );
 
-    if (result.order && result.email) {
+    if (result.order) {
         sendOrderConfirmation(
             result.order,
             result.email,
             result.name
-        ).catch(error => {
-            console.error(
-                "Lỗi gửi email xác nhận đơn hàng:",
-                error.message
-            );
-        });
+        ).catch(console.error);
     }
 
     return result.cartData;
-};
+}
 
 router.post("/confirm", admin, async (req, res) => {
-    const { orderId } = req.body;
-
     check(
-        validId(orderId),
-        "Mã đơn hàng không hợp lệ"
+        valid(req.body.orderId),
+        "Mã đơn không hợp lệ"
     );
 
-    await confirmPayment(orderId, {});
+    await confirm(req.body.orderId, {});
 
-    return res.json({
-        success: true,
-        message: "Đã xác nhận thanh toán"
+    res.json({
+        success: true
     });
 });
 
@@ -349,8 +317,8 @@ router.post("/verify", auth, async (req, res) => {
     } = req.body;
 
     check(
-        validId(orderId),
-        "Mã đơn hàng không hợp lệ"
+        valid(orderId),
+        "Mã đơn không hợp lệ"
     );
 
     const filter = {
@@ -359,23 +327,48 @@ router.post("/verify", auth, async (req, res) => {
     };
 
     if (action === "cancel") {
-        const removed = await Order.findOneAndDelete({
-            ...filter,
-            payment: false,
-            status: "Order Placed"
-        });
+        const removed =
+            await mongoose.connection.transaction(
+                async (session) => {
+
+                    const order =
+                        await Order.findOneAndDelete(
+                            {
+                                ...filter,
+                                payment: false,
+                                status: "Order Placed"
+                            },
+                            { session }
+                        );
+
+                    if (order?.promoId) {
+                        await Promo.updateOne(
+                            {
+                                _id: order.promoId,
+                                usedCount: { $gt: 0 }
+                            },
+                            {
+                                $inc: {
+                                    usedCount: -1
+                                }
+                            },
+                            { session }
+                        );
+                    }
+
+                    return order;
+                }
+            );
 
         if (removed) {
             return res.json({
-                success: false,
-                cancelled: true,
-                message: "Đã hủy đơn hàng"
+                cancelled: true
             });
         }
     }
 
     if (action === "demo" && demo) {
-        const cartData = await confirmPayment(
+        const cartData = await confirm(
             orderId,
             {
                 userId: req.userId
@@ -390,42 +383,28 @@ router.post("/verify", auth, async (req, res) => {
 
     const order = await Order.findOne(filter);
 
-    check(order, "Đơn hàng không còn tồn tại");
+    check(order, "Đơn không còn tồn tại");
 
     if (!order.payment) {
         return res.json({
             success: false,
-            message: "Đang chờ xác nhận thanh toán"
+            message: "Đang chờ xác nhận"
         });
     }
 
     const user = await User.findById(req.userId);
 
-    check(user, "Không tìm thấy tài khoản");
-
-    return res.json({
+    res.json({
         success: true,
-        cartData: user.cartData || {}
+        cartData: user.cartData
     });
 });
 
-router.post(
-    "/userorders",
-    auth,
-    userOrders
-);
+router.post("/userorders", auth, userOrders);
 
-router.get(
-    "/list",
-    admin,
-    listOrders
-);
+router.get("/list", admin, listOrders);
 
-router.post(
-    "/status",
-    admin,
-    updateStatus
-);
+router.post("/status", admin, updateStatus);
 
 router.get(
     "/tracking/:orderId",
@@ -433,15 +412,15 @@ router.get(
     getOrderTracking
 );
 
-router.use((error, req, res, next) => {
-    console.error("Lỗi xử lý đơn hàng:", error.message);
+router.use((err, req, res, next) => {
+    console.error(err.message);
 
-    return res.status(error.status || 500).json({
+    res.status(err.status || 500).json({
         success: false,
 
-        message: error.status
-            ? error.message
-            : "Không thể xử lý đơn hàng. Vui lòng thử lại."
+        message: err.status
+            ? err.message
+            : "Lỗi xử lý đơn hàng"
     });
 });
 

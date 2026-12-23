@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 
 const flashSaleSchema = new mongoose.Schema({
-
     title: {
         type: String,
         required: true
@@ -53,24 +52,19 @@ const flashSaleSchema = new mongoose.Schema({
     timestamps: true
 });
 
-// Tạo index để tối ưu truy vấn
-
 flashSaleSchema.index({
     startTime: 1,
     endTime: 1,
     isActive: 1
 });
 
-// Kiểm tra Flash Sale đang hoạt động
-
 flashSaleSchema.virtual("isLive").get(function () {
-
     const now = new Date();
 
     return (
         this.isActive &&
         now >= this.startTime &&
-        now <= this.endTime
+        now < this.endTime
     );
 });
 

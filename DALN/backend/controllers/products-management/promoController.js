@@ -1,18 +1,33 @@
 import promoModel from "../../models/product/promoModel.js";
+import { getValidPromo } from "../../utils/promoService.js";
 
-// Add new promo code (Admin)
 const addPromo = async (req, res) => {
     try {
-        const { code, discountType, discountValue, minOrderAmount, maxDiscount, usageLimit, validFrom, validUntil, description } = req.body;
+        const {
+            code,
+            discountType,
+            discountValue,
+            minOrderAmount,
+            maxDiscount,
+            usageLimit,
+            validFrom,
+            validUntil,
+            description
+        } = req.body;
 
-        // Check if code already exists
-        const existingPromo = await promoModel.findOne({ code: code.toUpperCase() });
+        const existingPromo = await promoModel.findOne({
+            code: code.trim().toUpperCase()
+        });
+
         if (existingPromo) {
-            return res.json({ success: false, message: "Promo code already exists" });
+            return res.json({
+                success: false,
+                message: "Mã khuyến mãi đã tồn tại"
+            });
         }
 
         const newPromo = new promoModel({
-            code: code.toUpperCase(),
+            code: code.trim().toUpperCase(),
             discountType,
             discountValue,
             minOrderAmount: minOrderAmount || 0,
@@ -24,67 +39,38 @@ const addPromo = async (req, res) => {
         });
 
         await newPromo.save();
-        res.json({ success: true, message: "Promo code created successfully", data: newPromo });
+
+        res.json({
+            success: true,
+            message: "Tạo mã khuyến mãi thành công",
+            data: newPromo
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error creating promo code" });
+        console.error(error);
+
+        res.json({
+            success: false,
+            message: "Không thể tạo mã khuyến mãi"
+        });
     }
 };
 
-// Validate and apply promo code
 const validatePromo = async (req, res) => {
     try {
-        const { code, orderAmount } = req.body;
+        const {
+            promo,
+            discount
+        } = await getValidPromo(
+            req.body.code,
+            Number(req.body.orderAmount),
+            req.userId || req.body.userId
+        );
 
-        const promo = await promoModel.findOne({ code: code.toUpperCase() });
-
-        if (!promo) {
-            return res.json({ success: false, message: "Invalid promo code" });
-        }
-
-        // Check if promo is active
-        if (!promo.isActive) {
-            return res.json({ success: false, message: "Promo code is not active" });
-        }
-
-        // Check validity dates
-        const now = new Date();
-        if (now < promo.validFrom) {
-            return res.json({ success: false, message: "Promo code is not yet valid" });
-        }
-        if (now > promo.validUntil) {
-            return res.json({ success: false, message: "Promo code has expired" });
-        }
-
-        // Check usage limit
-        if (promo.usageLimit && promo.usedCount >= promo.usageLimit) {
-            return res.json({ success: false, message: "Promo code usage limit reached" });
-        }
-
-        // Check minimum order amount
-        if (orderAmount < promo.minOrderAmount) {
-            return res.json({ 
-                success: false, 
-                message: `Minimum order amount is $${promo.minOrderAmount}` 
-            });
-        }
-
-        // Calculate discount
-        let discount = 0;
-        if (promo.discountType === 'percentage') {
-            discount = (orderAmount * promo.discountValue) / 100;
-            if (promo.maxDiscount && discount > promo.maxDiscount) {
-                discount = promo.maxDiscount;
-            }
-        } else {
-            discount = promo.discountValue;
-        }
-
-        res.json({ 
-            success: true, 
-            message: "Promo code applied successfully",
-            discount: discount,
+        res.json({
+            success: true,
+            message: "Áp dụng mã thành công",
+            discount,
             promoData: {
                 code: promo.code,
                 discountType: promo.discountType,
@@ -94,74 +80,107 @@ const validatePromo = async (req, res) => {
         });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error validating promo code" });
+        res.json({
+            success: false,
+            message: error.status
+                ? error.message
+                : "Không kiểm tra được mã"
+        });
     }
 };
 
-// Apply promo code (increment usage count)
-const applyPromo = async (req, res) => {
-    try {
-        const { code } = req.body;
-        
-        const promo = await promoModel.findOne({ code: code.toUpperCase() });
-        if (promo) {
-            promo.usedCount += 1;
-            await promo.save();
-        }
-
-        res.json({ success: true });
-
-    } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error applying promo code" });
-    }
+const applyPromo = (req, res) => {
+    res.status(400).json({
+        success: false,
+        message: "Mã được sử dụng tự động khi đặt hàng"
+    });
 };
 
-// Get all promo codes (Admin)
 const getAllPromos = async (req, res) => {
     try {
-        const promos = await promoModel.find({}).sort({ createdAt: -1 });
-        res.json({ success: true, data: promos });
+        const promos = await promoModel.find({})
+            .sort({ createdAt: -1 });
+
+        res.json({
+            success: true,
+            data: promos
+        });
+
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error fetching promo codes" });
+        console.error(error);
+
+        res.json({
+            success: false,
+            message: "Không tải được mã khuyến mãi"
+        });
     }
 };
 
-// Update promo code (Admin)
 const updatePromo = async (req, res) => {
     try {
         const { id, ...updateData } = req.body;
-        
+
         if (updateData.code) {
-            updateData.code = updateData.code.toUpperCase();
+            updateData.code =
+                updateData.code.trim().toUpperCase();
         }
 
-        const updatedPromo = await promoModel.findByIdAndUpdate(id, updateData, { new: true });
-        
+        const updatedPromo =
+            await promoModel.findByIdAndUpdate(
+                id,
+                updateData,
+                { new: true }
+            );
+
         if (!updatedPromo) {
-            return res.json({ success: false, message: "Promo code not found" });
+            return res.json({
+                success: false,
+                message: "Không tìm thấy mã khuyến mãi"
+            });
         }
 
-        res.json({ success: true, message: "Promo code updated successfully", data: updatedPromo });
+        res.json({
+            success: true,
+            message: "Cập nhật thành công",
+            data: updatedPromo
+        });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error updating promo code" });
+        console.error(error);
+
+        res.json({
+            success: false,
+            message: "Không thể cập nhật mã"
+        });
     }
 };
 
-// Delete promo code (Admin)
 const deletePromo = async (req, res) => {
     try {
         const { id } = req.body;
+
         await promoModel.findByIdAndDelete(id);
-        res.json({ success: true, message: "Promo code deleted successfully" });
+
+        res.json({
+            success: true,
+            message: "Xóa mã khuyến mãi thành công"
+        });
+
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error deleting promo code" });
+        console.error(error);
+
+        res.json({
+            success: false,
+            message: "Không thể xóa mã khuyến mãi"
+        });
     }
 };
 
-export { addPromo, validatePromo, applyPromo, getAllPromos, updatePromo, deletePromo };
+export {
+    addPromo,
+    validatePromo,
+    applyPromo,
+    getAllPromos,
+    updatePromo,
+    deletePromo
+};

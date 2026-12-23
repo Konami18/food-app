@@ -1,38 +1,28 @@
-
 import express from "express";
 
 import {
     getPoints,
-    addPoints,
-    redeemPoints,
-    getRewardsInfo
+    getRewardsInfo,
+    redeemPoints
 } from "../../controllers/user-management/loyaltyController.js";
 
-import authMiddleware from "../../middleware/auth.js";
+import auth from "../../middleware/auth.js";
 
-const loyaltyRouter = express.Router();
+const router = express.Router();
 
-loyaltyRouter.post(
-    "/points",
-    authMiddleware,
-    getPoints
-);
+router.post("/points", auth, getPoints);
 
-loyaltyRouter.post(
-    "/add",
-    addPoints
-);
+router.post("/rewards", auth, getRewardsInfo);
 
-loyaltyRouter.post(
-    "/redeem",
-    authMiddleware,
-    redeemPoints
-);
+router.post("/redeem", auth, redeemPoints);
 
-loyaltyRouter.post(
-    "/rewards",
-    authMiddleware,
-    getRewardsInfo
-);
+router.use((err, req, res, next) => {
+    console.error(err.message);
 
-export default loyaltyRouter;
+    res.status(500).json({
+        success: false,
+        message: "Không thể xử lý điểm thưởng"
+    });
+});
+
+export default router;

@@ -9,6 +9,7 @@ import FavoriteButton from '../../FavoriteButton/FavoriteButton';
 
 const Recommendations = ({ type = 'personalized', foodId = null }) => {
     const {
+        food_list,
         url,
         token,
         cartItems,
@@ -215,8 +216,13 @@ const Recommendations = ({ type = 'personalized', foodId = null }) => {
                                 {item.category}
                             </div>
 
-                            <div className='recommendation-price'>
-                                {(item.price * 1000).toLocaleString('vi-VN')}₫
+                            <div className="recommendation-price">
+                                {Math.round(
+                                    (
+                                        food_list.find(f => f._id === item._id)?.price
+                                        ?? item.price
+                                    ) * 1000
+                                ).toLocaleString("vi-VN")}₫
                             </div>
 
                             {Number(item.averageRating) > 0 && (
